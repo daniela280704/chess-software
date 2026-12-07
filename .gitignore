@@ -1,0 +1,31 @@
+# Maven / Build outputs
+target/
+out/
+build/
+bin/
+*.class
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.exe
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Local runtime databases & stored games (no personal data committed)
+data/
+games/
+*.db
+*.db-journal
+*.sqlite
