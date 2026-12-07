@@ -14,9 +14,6 @@ import java.util.List;
  */
 public class HistoryReplayPanel extends JPanel {
 
-    private static final Color CARD_BG = new Color(34, 40, 52);
-    private static final Color TEXT_LIGHT = new Color(235, 240, 248);
-
     private final ChessClientController controller;
     private final JLabel materialSummaryLabel;
     private final JLabel capturedWhiteLabel;
@@ -34,28 +31,32 @@ public class HistoryReplayPanel extends JPanel {
 
     public HistoryReplayPanel(ChessClientController controller) {
         this.controller = controller;
-        setLayout(new BorderLayout(8, 10));
-        setBackground(CARD_BG);
+        setLayout(new BorderLayout(8, 8));
+        setMinimumSize(new Dimension(200, 160));
+        setBackground(UiTheme.BG_CARD);
         setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(55, 64, 80)),
-                new EmptyBorder(10, 12, 10, 12)
+                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE, 1, true),
+                new EmptyBorder(10, 10, 10, 10)
         ));
 
         // ---- Evaluador de material ----
-        JPanel materialBox = new JPanel(new GridLayout(3, 1, 2, 3));
-        materialBox.setBackground(new Color(26, 31, 41));
-        materialBox.setBorder(new EmptyBorder(8, 10, 8, 10));
+        JPanel materialBox = new JPanel(new GridLayout(3, 1, 2, 2));
+        materialBox.setBackground(UiTheme.BG_SUBCARD);
+        materialBox.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE),
+                new EmptyBorder(7, 9, 7, 9)
+        ));
 
         materialSummaryLabel = new JLabel("Balance material: Igualado (0)");
-        materialSummaryLabel.setForeground(new Color(128, 212, 165));
-        materialSummaryLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        materialSummaryLabel.setForeground(UiTheme.STATUS_OK);
+        materialSummaryLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
 
         capturedWhiteLabel = new JLabel("Capturadas por Blancas: —");
-        capturedWhiteLabel.setForeground(TEXT_LIGHT);
+        capturedWhiteLabel.setForeground(UiTheme.TEXT_PRIMARY);
         capturedWhiteLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
         capturedBlackLabel = new JLabel("Capturadas por Negras: —");
-        capturedBlackLabel.setForeground(TEXT_LIGHT);
+        capturedBlackLabel.setForeground(UiTheme.TEXT_PRIMARY);
         capturedBlackLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
         materialBox.add(materialSummaryLabel);
@@ -66,10 +67,10 @@ public class HistoryReplayPanel extends JPanel {
         // ---- Lista de movimientos ----
         moveListModel = new DefaultListModel<>();
         moveList = new JList<>(moveListModel);
-        moveList.setBackground(new Color(24, 28, 36));
-        moveList.setForeground(TEXT_LIGHT);
-        moveList.setFont(new Font("Monospaced", Font.PLAIN, 13));
-        moveList.setSelectionBackground(new Color(66, 135, 245));
+        moveList.setBackground(UiTheme.BG_INPUT);
+        moveList.setForeground(UiTheme.TEXT_PRIMARY);
+        moveList.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        moveList.setSelectionBackground(UiTheme.ACCENT_INDIGO);
         moveList.setSelectionForeground(Color.WHITE);
         moveList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !updatingList && controller.isReplayMode()) {
@@ -82,11 +83,12 @@ public class HistoryReplayPanel extends JPanel {
 
         JScrollPane scroll = new JScrollPane(moveList);
         scroll.setBorder(BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(new Color(55, 64, 80)),
+                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE),
                 "Histórico de movimientos",
-                0, 0, new Font("SansSerif", Font.BOLD, 12), new Color(180, 198, 224)
+                0, 0, new Font("SansSerif", Font.BOLD, 12), UiTheme.TEXT_SECONDARY
         ));
-        scroll.setBackground(CARD_BG);
+        scroll.setBackground(UiTheme.BG_CARD);
+        scroll.getViewport().setBackground(UiTheme.BG_INPUT);
         add(scroll, BorderLayout.CENTER);
 
         // ---- Controles de Replay ----
@@ -94,7 +96,7 @@ public class HistoryReplayPanel extends JPanel {
         replayControls.setOpaque(false);
 
         replayStepLabel = new JLabel("En directo", SwingConstants.CENTER);
-        replayStepLabel.setForeground(new Color(180, 198, 224));
+        replayStepLabel.setForeground(UiTheme.TEXT_SECONDARY);
         replayStepLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
 
         JPanel navButtons = new JPanel(new GridLayout(1, 4, 6, 0));
@@ -114,12 +116,7 @@ public class HistoryReplayPanel extends JPanel {
         navButtons.add(btnNext);
         navButtons.add(btnLast);
 
-        btnToggleReplay = new JButton("Abrir Replay / Histórico");
-        btnToggleReplay.setBackground(new Color(196, 132, 42));
-        btnToggleReplay.setForeground(Color.WHITE);
-        btnToggleReplay.setFocusPainted(false);
-        btnToggleReplay.setFont(new Font("SansSerif", Font.BOLD, 12));
-        btnToggleReplay.setBorder(new EmptyBorder(8, 10, 8, 10));
+        btnToggleReplay = UiTheme.createButton("Abrir Replay / Histórico", UiTheme.ACCENT_AMBER);
         btnToggleReplay.addActionListener(e -> {
             if (controller.isReplayMode()) {
                 controller.exitReplay();
@@ -159,7 +156,7 @@ public class HistoryReplayPanel extends JPanel {
         updatingList = false;
         replayStepLabel.setText("En directo (" + (moves == null ? 0 : moves.size()) + " jugadas)");
         btnToggleReplay.setText("Abrir Replay / Histórico");
-        btnToggleReplay.setBackground(new Color(196, 132, 42));
+        btnToggleReplay.setBackground(UiTheme.ACCENT_AMBER);
         setReplayButtonsEnabled(false);
     }
 
@@ -188,7 +185,7 @@ public class HistoryReplayPanel extends JPanel {
         updateMaterial(current.material());
         replayStepLabel.setText("REPLAY: Jugada " + safe + " / " + (history.steps().size() - 1));
         btnToggleReplay.setText("Salir de Replay (volver a directo)");
-        btnToggleReplay.setBackground(new Color(56, 128, 214));
+        btnToggleReplay.setBackground(UiTheme.ACCENT_INDIGO);
         setReplayButtonsEnabled(true);
     }
 
@@ -213,11 +210,6 @@ public class HistoryReplayPanel extends JPanel {
     }
 
     private JButton navButton(String label) {
-        JButton b = new JButton(label);
-        b.setBackground(new Color(56, 66, 84));
-        b.setForeground(Color.WHITE);
-        b.setFocusPainted(false);
-        b.setFont(new Font("SansSerif", Font.BOLD, 12));
-        return b;
+        return UiTheme.createButton(label, UiTheme.ACCENT_SLATE);
     }
 }

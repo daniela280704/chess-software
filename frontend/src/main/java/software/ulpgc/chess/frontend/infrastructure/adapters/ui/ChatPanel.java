@@ -9,53 +9,45 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Panel de chat en tiempo real para los jugadores y espectadores de una sala.
+ * Panel de chat en tiempo real adaptable para los jugadores y espectadores de una sala.
  */
 public class ChatPanel extends JPanel {
-
-    private static final Color CARD_BG = new Color(34, 40, 52);
-    private static final Color TEXT_LIGHT = new Color(235, 240, 248);
 
     private final JTextArea chatArea;
     private final JTextField inputField;
 
     public ChatPanel(ChessClientController controller) {
         setLayout(new BorderLayout(6, 6));
-        setBackground(CARD_BG);
+        setMinimumSize(new Dimension(200, 120));
+        setBackground(UiTheme.BG_CARD);
         setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(55, 64, 80)),
+                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE, 1, true),
                 new EmptyBorder(8, 10, 8, 10)
         ));
 
         JLabel title = new JLabel("Chat de sala");
-        title.setForeground(new Color(180, 198, 224));
+        title.setForeground(UiTheme.TEXT_SECONDARY);
         title.setFont(new Font("SansSerif", Font.BOLD, 12));
         add(title, BorderLayout.NORTH);
 
-        chatArea = new JTextArea(6, 20);
+        chatArea = new JTextArea(5, 18);
         chatArea.setEditable(false);
         chatArea.setLineWrap(true);
         chatArea.setWrapStyleWord(true);
-        chatArea.setBackground(new Color(24, 28, 36));
-        chatArea.setForeground(TEXT_LIGHT);
+        chatArea.setBackground(UiTheme.BG_INPUT);
+        chatArea.setForeground(UiTheme.TEXT_PRIMARY);
         chatArea.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        add(new JScrollPane(chatArea), BorderLayout.CENTER);
+        chatArea.setBorder(new EmptyBorder(6, 8, 6, 8));
+
+        JScrollPane scroll = new JScrollPane(chatArea);
+        scroll.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE));
+        add(scroll, BorderLayout.CENTER);
 
         JPanel inputRow = new JPanel(new BorderLayout(6, 0));
         inputRow.setOpaque(false);
-        inputField = new JTextField();
-        inputField.setBackground(new Color(22, 26, 34));
-        inputField.setForeground(TEXT_LIGHT);
-        inputField.setCaretColor(Color.WHITE);
-        inputField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(65, 76, 94)),
-                new EmptyBorder(5, 8, 5, 8)
-        ));
+        inputField = UiTheme.createTextField("");
 
-        JButton sendBtn = new JButton("Enviar");
-        sendBtn.setBackground(new Color(66, 135, 245));
-        sendBtn.setForeground(Color.WHITE);
-        sendBtn.setFocusPainted(false);
+        JButton sendBtn = UiTheme.createButton("Enviar", UiTheme.ACCENT_INDIGO);
 
         Runnable sendAction = () -> {
             String msg = inputField.getText();

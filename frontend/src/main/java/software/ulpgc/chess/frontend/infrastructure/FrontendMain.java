@@ -6,10 +6,10 @@ import software.ulpgc.chess.frontend.architecture.usecases.ChessClientController
 import software.ulpgc.chess.frontend.infrastructure.adapters.network.HttpChessServiceAdapter;
 import software.ulpgc.chess.frontend.infrastructure.adapters.network.WebSocketRealtimeAdapter;
 import software.ulpgc.chess.frontend.infrastructure.adapters.ui.ChessFrame;
+import software.ulpgc.chess.frontend.infrastructure.adapters.ui.UiTheme;
 import software.ulpgc.chess.frontend.infrastructure.config.FrontendConfig;
 
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
 /**
  * Composition Root del frontend: inyecta los adaptadores HTTP/WebSocket en el controlador
@@ -25,10 +25,7 @@ public class FrontendMain {
         ChessClientController controller = new ChessClientController(serviceAdapter, realtimeAdapter, config.username());
 
         SwingUtilities.invokeLater(() -> {
-            try {
-                UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
-            } catch (Exception ignored) {
-            }
+            UiTheme.applyLookAndFeel();
             ChessFrame frame = new ChessFrame(controller, config.serverUrl());
             frame.setVisible(true);
             controller.refreshRooms();

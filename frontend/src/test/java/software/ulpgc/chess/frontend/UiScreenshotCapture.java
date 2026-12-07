@@ -7,10 +7,10 @@ import software.ulpgc.chess.frontend.architecture.usecases.ChessClientController
 import software.ulpgc.chess.frontend.infrastructure.adapters.network.HttpChessServiceAdapter;
 import software.ulpgc.chess.frontend.infrastructure.adapters.network.WebSocketRealtimeAdapter;
 import software.ulpgc.chess.frontend.infrastructure.adapters.ui.ChessFrame;
+import software.ulpgc.chess.frontend.infrastructure.adapters.ui.UiTheme;
 
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -67,10 +67,7 @@ public class UiScreenshotCapture {
 
         // Renderizar la ventana real en EDT y guardar 3 capturas PNG
         SwingUtilities.invokeAndWait(() -> {
-            try {
-                UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
-            } catch (Exception ignored) {
-            }
+            UiTheme.applyLookAndFeel();
             ChessFrame frame = new ChessFrame(alice, serverUrl);
             frame.setSize(1140, 740);
             frame.setLocation(-2000, -2000); // fuera de pantalla si hay entorno gráfico

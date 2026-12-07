@@ -8,18 +8,18 @@ import software.ulpgc.chess.frontend.architecture.usecases.ChessClientController
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.List;
 
 /**
- * Ventana principal Swing (Adaptador de entrada de UI).
- * Implementa {@link ClientObserver} (Patrón Observer) para refrescar la vista
- * de forma desacoplada y delega todas las acciones al controlador mediante comandos.
+ * Ventana principal Swing completamente responsiva (Adaptador de entrada de UI).
+ * - Se dimensiona dinámicamente respecto a la resolución de pantalla del usuario.
+ * - Cabecera en 2 filas limpias para evitar solapamientos en cualquier ancho.
+ * - Alterna automáticamente entre layout horizontal (pantalla completa/ancha)
+ *   y layout vertical (media pantalla / ventanas estrechas).
  */
 public class ChessFrame extends JFrame implements ClientObserver {
-
-    private static final Color BG_DARK = new Color(24, 28, 36);
-    private static final Color HEADER_BG = new Color(18, 22, 29);
-    private static final Color TEXT_LIGHT = new Color(235, 240, 248);
 
     private final ChessClientController controller;
     private final JTabbedPane tabs;
@@ -28,11 +28,16 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private final HistoryReplayPanel historyReplayPanel;
     private final ChatPanel chatPanel;
 
+    private final JSplitPane mainSplit;
+    private final JSplitPane sideSplit;
+
     private final JLabel headerRoomLabel;
-    private final JLabel headerTurnLabel;
+    private final JLabel headerTurnBadge;
     private final JLabel statusBarLabel;
     private final JLabel replayBadgeLabel;
     private final JButton resignBtn;
+
+    private boolean verticalLayout = false;
 
     public ChessFrame(ChessClientController controller, String serverUrl) {
         super("Chess Software — Sistema de Salas de Ajedrez (" + controller.username() + ")");
@@ -40,75 +45,96 @@ public class ChessFrame extends JFrame implements ClientObserver {
         this.controller.addObserver(this);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1120, 740);
-        setMinimumSize(new Dimension(960, 650));
+
+        // Tamaño inicial adaptable a la resolución real del monitor
+        Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+        int initialW = Math.max(760, Math.min(1160, (int) (screen.width * 0.78)));
+        int initialH = Math.max(600, Math.min(760, (int) (screen.height * 0.82)));
+        setSize(initialW, initialH);
+        setMinimumSize(new Dimension(560, 500));
         setLocationRelativeTo(null);
-        getContentPane().setBackground(BG_DARK);
+        getContentPane().setBackground(UiTheme.BG_CANVAS);
         setLayout(new BorderLayout());
 
-        // ---- Barra superior ----
-        JPanel header = new JPanel(new BorderLayout(12, 0));
-        header.setBackground(HEADER_BG);
-        header.setBorder(new EmptyBorder(10, 16, 10, 16));
+        // ---- Barra superior responsiva en 2 filas (nunca se solapa) ----
+        JPanel header = new JPanel(new GridLayout(2, 1, 0, 4));
+        header.setBackground(UiTheme.BG_HEADER);
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE),
+                new EmptyBorder(8, 14, 8, 14)
+        ));
 
-        JLabel title = new JLabel("CHESS SOFTWARE  |  Backend: " + serverUrl);
-        title.setForeground(new Color(120, 175, 255));
-        title.setFont(new Font("SansSerif", Font.BOLD, 14));
+        JPanel row1 = new JPanel(new BorderLayout(8, 0));
+        row1.setOpaque(false);
+        JLabel brand = new JLabel("CHESS SOFTWARE");
+        brand.setForeground(UiTheme.ACCENT_EMERALD);
+        brand.setFont(new Font("SansSerif", Font.BOLD, 14));
 
-        headerRoomLabel = new JLabel("Sin sala seleccionada");
-        headerRoomLabel.setForeground(TEXT_LIGHT);
-        headerRoomLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        JLabel serverBadge = new JLabel("Servidor: " + serverUrl);
+        serverBadge.setForeground(UiTheme.TEXT_MUTED);
+        serverBadge.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
-        headerTurnLabel = new JLabel(" ");
-        headerTurnLabel.setForeground(new Color(245, 200, 90));
-        headerTurnLabel.setFont(new Font("SansSerif", Font.BOLD, 13));
+        row1.add(brand, BorderLayout.WEST);
+        row1.add(serverBadge, BorderLayout.EAST);
 
-        JPanel rightHeader = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-        rightHeader.setOpaque(false);
-        rightHeader.add(headerRoomLabel);
-        rightHeader.add(headerTurnLabel);
+        JPanel row2 = new JPanel(new BorderLayout(10, 0));
+        row2.setOpaque(false);
+        headerRoomLabel = new JLabel("Sin sala seleccionada — Crea una sala o únete desde el Lobby");
+        headerRoomLabel.setForeground(UiTheme.TEXT_PRIMARY);
+        headerRoomLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
 
-        header.add(title, BorderLayout.WEST);
-        header.add(rightHeader, BorderLayout.EAST);
+        headerTurnBadge = new JLabel(" ");
+        headerTurnBadge.setOpaque(true);
+        headerTurnBadge.setBackground(UiTheme.BG_CARD);
+        headerTurnBadge.setForeground(UiTheme.ACCENT_GOLD_TEXT);
+        headerTurnBadge.setFont(new Font("SansSerif", Font.BOLD, 12));
+        headerTurnBadge.setBorder(new EmptyBorder(3, 10, 3, 10));
+        headerTurnBadge.setVisible(false);
+
+        row2.add(headerRoomLabel, BorderLayout.CENTER);
+        row2.add(headerTurnBadge, BorderLayout.EAST);
+
+        header.add(row1);
+        header.add(row2);
         add(header, BorderLayout.NORTH);
 
         // ---- Pestañas: Lobby y Sala / Tablero ----
         tabs = new JTabbedPane();
-        tabs.setBackground(BG_DARK);
-        tabs.setForeground(Color.DARK_GRAY);
-        tabs.setFont(new Font("SansSerif", Font.BOLD, 13));
+        tabs.setBackground(UiTheme.BG_CARD);
+        tabs.setForeground(UiTheme.TEXT_PRIMARY);
+        tabs.setFont(new Font("SansSerif", Font.BOLD, 12));
 
         lobbyPanel = new LobbyPanel(controller);
 
-        // Panel de partida (Tablero + Lateral de histórico/replay + chat)
-        JPanel gamePanel = new JPanel(new BorderLayout(14, 14));
-        gamePanel.setBackground(BG_DARK);
-        gamePanel.setBorder(new EmptyBorder(14, 14, 14, 14));
+        // Panel de partida adaptable
+        JPanel gamePanel = new JPanel(new BorderLayout());
+        gamePanel.setBackground(UiTheme.BG_CANVAS);
+        gamePanel.setBorder(new EmptyBorder(10, 10, 10, 10));
 
         boardPanel = new BoardPanel(sq -> controller.dispatch(() -> controller.selectSquare(sq)));
 
-        // Barra de acciones sobre la partida activa
-        JPanel gameToolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        // Barra de acciones con WrapLayout (los botones bajan de línea si falta ancho)
+        JPanel gameToolbar = new JPanel(new UiTheme.WrapLayout(FlowLayout.LEFT, 8, 4));
         gameToolbar.setOpaque(false);
 
-        JButton backLobbyBtn = toolbarButton("← Volver al Lobby", new Color(70, 80, 98));
+        JButton backLobbyBtn = UiTheme.createButton("← Lobby", UiTheme.ACCENT_SLATE);
         backLobbyBtn.addActionListener(e -> {
             controller.dispatch(controller::leaveRoom);
             tabs.setSelectedIndex(0);
         });
 
-        JButton syncBtn = toolbarButton("Sincronizar sala", new Color(56, 118, 198));
+        JButton syncBtn = UiTheme.createButton("Sincronizar", UiTheme.ACCENT_INDIGO);
         syncBtn.addActionListener(e -> controller.dispatch(controller::refreshActiveRoom));
 
-        resignBtn = toolbarButton("Rendirse", new Color(186, 62, 62));
+        resignBtn = UiTheme.createButton("Rendirse", UiTheme.ACCENT_ROSE);
         resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
 
-        replayBadgeLabel = new JLabel("  MODO REPLAY ACTIVO  ");
+        replayBadgeLabel = new JLabel("  MODO REPLAY  ");
         replayBadgeLabel.setOpaque(true);
-        replayBadgeLabel.setBackground(new Color(44, 114, 210));
+        replayBadgeLabel.setBackground(UiTheme.ACCENT_INDIGO);
         replayBadgeLabel.setForeground(Color.WHITE);
         replayBadgeLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
-        replayBadgeLabel.setBorder(new EmptyBorder(5, 10, 5, 10));
+        replayBadgeLabel.setBorder(new EmptyBorder(6, 10, 6, 10));
         replayBadgeLabel.setVisible(false);
 
         gameToolbar.add(backLobbyBtn);
@@ -116,24 +142,38 @@ public class ChessFrame extends JFrame implements ClientObserver {
         gameToolbar.add(resignBtn);
         gameToolbar.add(replayBadgeLabel);
 
-        JPanel boardContainer = new JPanel(new BorderLayout(0, 8));
+        JPanel boardContainer = new JPanel(new BorderLayout(0, 6));
         boardContainer.setOpaque(false);
+        boardContainer.setMinimumSize(new Dimension(280, 300));
         boardContainer.add(gameToolbar, BorderLayout.NORTH);
         boardContainer.add(boardPanel, BorderLayout.CENTER);
 
-        // Columna derecha: Histórico/Replay + Chat
+        // Panel secundario: Histórico/Replay + Chat
         historyReplayPanel = new HistoryReplayPanel(controller);
         chatPanel = new ChatPanel(controller);
 
-        JSplitPane rightSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, historyReplayPanel, chatPanel);
-        rightSplit.setResizeWeight(0.65);
-        rightSplit.setDividerSize(6);
-        rightSplit.setBorder(null);
-        rightSplit.setPreferredSize(new Dimension(380, 600));
-        rightSplit.setBackground(BG_DARK);
+        sideSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, historyReplayPanel, chatPanel);
+        sideSplit.setResizeWeight(0.65);
+        sideSplit.setDividerSize(6);
+        sideSplit.setBorder(null);
+        sideSplit.setBackground(UiTheme.BG_CANVAS);
 
-        gamePanel.add(boardContainer, BorderLayout.CENTER);
-        gamePanel.add(rightSplit, BorderLayout.EAST);
+        mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, boardContainer, sideSplit);
+        mainSplit.setResizeWeight(0.64);
+        mainSplit.setDividerSize(8);
+        mainSplit.setBorder(null);
+        mainSplit.setBackground(UiTheme.BG_CANVAS);
+        mainSplit.setContinuousLayout(true);
+
+        gamePanel.add(mainSplit, BorderLayout.CENTER);
+
+        // Listener responsivo para alternar horizontal <-> vertical según el ancho de ventana
+        gamePanel.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                applyResponsiveGameLayout(gamePanel.getWidth(), gamePanel.getHeight());
+            }
+        });
 
         tabs.addTab("Lobby y Salas", lobbyPanel);
         tabs.addTab("Tablero y Partida", gamePanel);
@@ -142,11 +182,43 @@ public class ChessFrame extends JFrame implements ClientObserver {
         // ---- Barra de estado inferior ----
         statusBarLabel = new JLabel("Listo.");
         statusBarLabel.setOpaque(true);
-        statusBarLabel.setBackground(HEADER_BG);
-        statusBarLabel.setForeground(new Color(175, 220, 185));
+        statusBarLabel.setBackground(UiTheme.BG_HEADER);
+        statusBarLabel.setForeground(UiTheme.STATUS_OK);
         statusBarLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        statusBarLabel.setBorder(new EmptyBorder(7, 14, 7, 14));
+        statusBarLabel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, UiTheme.BORDER_SUBTLE),
+                new EmptyBorder(6, 14, 6, 14)
+        ));
         add(statusBarLabel, BorderLayout.SOUTH);
+    }
+
+    private void applyResponsiveGameLayout(int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        boolean shouldBeVertical = width < 820;
+        if (shouldBeVertical != verticalLayout) {
+            verticalLayout = shouldBeVertical;
+            if (verticalLayout) {
+                mainSplit.setOrientation(JSplitPane.VERTICAL_SPLIT);
+                mainSplit.setResizeWeight(0.60);
+                sideSplit.setOrientation(JSplitPane.HORIZONTAL_SPLIT);
+                sideSplit.setResizeWeight(0.55);
+                SwingUtilities.invokeLater(() -> {
+                    mainSplit.setDividerLocation((int) (height * 0.60));
+                    sideSplit.setDividerLocation((int) (width * 0.55));
+                });
+            } else {
+                mainSplit.setOrientation(JSplitPane.HORIZONTAL_SPLIT);
+                mainSplit.setResizeWeight(0.64);
+                sideSplit.setOrientation(JSplitPane.VERTICAL_SPLIT);
+                sideSplit.setResizeWeight(0.65);
+                SwingUtilities.invokeLater(() -> {
+                    mainSplit.setDividerLocation((int) (width * 0.64));
+                    sideSplit.setDividerLocation((int) (height * 0.62));
+                });
+            }
+            revalidate();
+            repaint();
+        }
     }
 
     public void selectTab(int index) {
@@ -164,8 +236,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
             setTitle("Chess Software — " + controller.username()
                     + (room != null ? " | Sala " + room.code() + " (" + room.name() + ")" : ""));
             if (room == null) {
-                headerRoomLabel.setText("Sin sala seleccionada");
-                headerTurnLabel.setText(" ");
+                headerRoomLabel.setText("Sin sala seleccionada — Crea una sala o únete desde el Lobby");
+                headerTurnBadge.setVisible(false);
                 resignBtn.setEnabled(false);
                 historyReplayPanel.updateLiveRoom(null);
                 chatPanel.updateMessages(List.of());
@@ -176,7 +248,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
             String role = room.isWhite(controller.username()) ? "Blancas"
                     : (room.isBlack(controller.username()) ? "Negras" : "Espectador");
 
-            headerRoomLabel.setText(String.format("Sala: %s  [Código: %s]  |  %s vs %s  |  Rol: %s",
+            headerRoomLabel.setText(String.format("Sala: %s  [Código: %s]  •  %s vs %s  •  Rol: %s",
                     room.name(),
                     room.code(),
                     room.whitePlayer(),
@@ -184,14 +256,23 @@ public class ChessFrame extends JFrame implements ClientObserver {
                     role));
 
             String statusText = switch (room.status()) {
-                case "WAITING" -> "Esperando 2º jugador";
-                case "CHECK" -> "JAQUE — Turno: " + translateTurn(room.turn());
-                case "CHECKMATE" -> "JAQUE MATE — Ganador: " + room.winner();
-                case "STALEMATE" -> "TABLAS POR AHOGADO";
-                case "RESIGNED" -> "RENDICIÓN — Ganador: " + room.winner();
+                case "WAITING" -> "Esperando rival";
+                case "CHECK" -> "JAQUE • Turno: " + translateTurn(room.turn());
+                case "CHECKMATE" -> "JAQUE MATE • Gana " + room.winner();
+                case "STALEMATE" -> "TABLAS (Ahogado)";
+                case "RESIGNED" -> "RENDICIÓN • Gana " + room.winner();
                 default -> "Turno: " + translateTurn(room.turn());
             };
-            headerTurnLabel.setText(statusText);
+            headerTurnBadge.setText(statusText);
+            headerTurnBadge.setBackground(switch (room.status()) {
+                case "CHECK", "CHECKMATE" -> UiTheme.ACCENT_ROSE;
+                case "WAITING" -> UiTheme.ACCENT_SLATE;
+                default -> new Color(39, 54, 78);
+            });
+            headerTurnBadge.setForeground("CHECK".equals(room.status()) || "CHECKMATE".equals(room.status())
+                    ? Color.WHITE : UiTheme.ACCENT_GOLD_TEXT);
+            headerTurnBadge.setVisible(true);
+
             resignBtn.setEnabled(!room.isSpectator(controller.username())
                     && ("IN_PROGRESS".equals(room.status()) || "CHECK".equals(room.status())));
 
@@ -256,23 +337,12 @@ public class ChessFrame extends JFrame implements ClientObserver {
     public void onStatusMessage(String message, boolean isError) {
         runOnEdt(() -> {
             statusBarLabel.setText(message);
-            statusBarLabel.setForeground(isError ? new Color(255, 130, 130) : new Color(165, 225, 180));
+            statusBarLabel.setForeground(isError ? UiTheme.STATUS_ERR : UiTheme.STATUS_OK);
         });
     }
 
     private String translateTurn(String turn) {
         return "Black".equalsIgnoreCase(turn) ? "Negras" : "Blancas";
-    }
-
-    private JButton toolbarButton(String text, Color bg) {
-        JButton btn = new JButton(text);
-        btn.setBackground(bg);
-        btn.setForeground(Color.WHITE);
-        btn.setFocusPainted(false);
-        btn.setFont(new Font("SansSerif", Font.BOLD, 12));
-        btn.setBorder(new EmptyBorder(6, 12, 6, 12));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return btn;
     }
 
     private void runOnEdt(Runnable task) {
