@@ -24,6 +24,7 @@ import software.ulpgc.chess.core.model.Room;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Adaptador de entrada HTTP REST + WebSocket sobre Javalin 6.
@@ -171,13 +172,19 @@ public class JavalinHttpServer {
 
     private void registerWebSockets(Javalin javalin) {
         javalin.ws("/ws/rooms/{id}", ws -> {
-            ws.onConnect(ctx -> wsPublisher.subscribeRoom(ctx.pathParam("id"), ctx));
+            ws.onConnect(ctx -> {
+                ctx.enableAutomaticPings(10, TimeUnit.SECONDS);
+                wsPublisher.subscribeRoom(ctx.pathParam("id"), ctx);
+            });
             ws.onClose(ctx -> wsPublisher.unsubscribeRoom(ctx.pathParam("id"), ctx));
             ws.onError(ctx -> wsPublisher.unsubscribeRoom(ctx.pathParam("id"), ctx));
         });
 
         javalin.ws("/ws/lobby", ws -> {
-            ws.onConnect(wsPublisher::subscribeLobby);
+            ws.onConnect(ctx -> {
+                ctx.enableAutomaticPings(10, TimeUnit.SECONDS);
+                wsPublisher.subscribeLobby(ctx);
+            });
             ws.onClose(wsPublisher::unsubscribeLobby);
             ws.onError(wsPublisher::unsubscribeLobby);
         });

@@ -31,15 +31,15 @@ public class ChessClientController {
     private final MoveValidator localValidator = MoveValidator.standard();
     private final List<ClientObserver> observers = new ArrayList<>();
 
-    private String username;
-    private List<RoomView> rooms = List.of();
-    private RoomView activeRoom;
-    private HistoryView activeHistory;
-    private boolean replayMode = false;
-    private int replayIndex = 0;
+    private volatile String username;
+    private volatile List<RoomView> rooms = List.of();
+    private volatile RoomView activeRoom;
+    private volatile HistoryView activeHistory;
+    private volatile boolean replayMode = false;
+    private volatile int replayIndex = 0;
 
-    private Square selectedSquare;
-    private List<Square> highlightedTargets = List.of();
+    private volatile Square selectedSquare;
+    private volatile List<Square> highlightedTargets = List.of();
 
     public ChessClientController(ChessServicePort service, RealtimeEventsPort realtime, String initialUsername) {
         this.service = service;
@@ -326,6 +326,12 @@ public class ChessClientController {
                         if (!replayMode) {
                             clearSelection();
                             notifyActiveRoomUpdated();
+                            if ("MOVE_PLAYED".equals(event.type()) && event.room().lastMove() != null) {
+                                MoveView last = event.room().lastMove();
+                                notifyStatus("Actualizado en tiempo real: " + last.player() + " jugó " + last.notation(), false);
+                            } else if ("PLAYER_JOINED".equals(event.type())) {
+                                notifyStatus("Se ha unido un rival a la sala: " + event.room().blackPlayer(), false);
+                            }
                         }
                     }
                 },

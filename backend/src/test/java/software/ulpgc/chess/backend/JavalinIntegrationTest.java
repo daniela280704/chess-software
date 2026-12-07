@@ -14,7 +14,11 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -84,6 +88,56 @@ class JavalinIntegrationTest {
         JsonObject historyJson = gson.fromJson(historyRes.body(), JsonObject.class);
         assertEquals(1, historyJson.get("totalMoves").getAsInt());
         assertEquals(2, historyJson.getAsJsonArray("steps").size());
+    }
+
+    @Test
+    void broadcastsMoveInRealTimeOverWebSocketToOpponent() throws Exception {
+        HttpResponse<String> createRes = post("/api/rooms", "{\"name\":\"WS Test\",\"player\":\"Elena\"}");
+        JsonObject roomJson = gson.fromJson(createRes.body(), JsonObject.class);
+        String roomId = roomJson.get("id").getAsString();
+        String code = roomJson.get("code").getAsString();
+
+        post("/api/rooms/join-by-code", "{\"code\":\"" + code + "\",\"player\":\"Marcos\",\"spectator\":false}");
+
+        CompletableFuture<String> receivedMessage = new CompletableFuture<>();
+        StringBuilder buffer = new StringBuilder();
+        String wsUrl = baseUrl.replace("http://", "ws://") + "/ws/rooms/" + roomId;
+
+        WebSocket ws = client.newWebSocketBuilder()
+                .buildAsync(URI.create(wsUrl), new WebSocket.Listener() {
+                    @Override
+                    public void onOpen(WebSocket webSocket) {
+                        webSocket.request(1);
+                    }
+
+                    @Override
+                    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                        buffer.append(data);
+                        if (last) {
+                            receivedMessage.complete(buffer.toString());
+                            buffer.setLength(0);
+                        }
+                        webSocket.request(1);
+                        return CompletableFuture.completedFuture(null);
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+
+        // Give Javalin onConnect a brief moment to register session
+        Thread.sleep(150);
+
+        // Player 1 plays e2 -> e4
+        HttpResponse<String> moveRes = post("/api/rooms/" + roomId + "/moves",
+                "{\"player\":\"Elena\",\"from\":\"e2\",\"to\":\"e4\"}");
+        assertEquals(200, moveRes.statusCode());
+
+        // Player 2 must receive MOVE_PLAYED over WebSocket immediately
+        String payload = receivedMessage.get(5, TimeUnit.SECONDS);
+        JsonObject event = gson.fromJson(payload, JsonObject.class);
+        assertEquals("MOVE_PLAYED", event.get("type").getAsString());
+        assertEquals("P", event.getAsJsonObject("room").getAsJsonObject("board").get("e4").getAsString());
+
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
     }
 
     private HttpResponse<String> get(String path) throws Exception {
