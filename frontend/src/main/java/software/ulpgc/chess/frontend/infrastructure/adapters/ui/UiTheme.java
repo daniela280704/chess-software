@@ -1,114 +1,374 @@
 package software.ulpgc.chess.frontend.infrastructure.adapters.ui;
 
+import com.formdev.flatlaf.FlatLightLaf;
+
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 
 /**
- * Paleta de colores unificada y utilidades de estilo/layout responsivo (DRY + SRP).
- * Tema: "Marfil & Nogal" (Tema Claro Elegante con fondo crema suave y tablero de madera cálida).
+ * Sistema de diseño moderno (Tema "Marfil & Nogal") con FlatLaf y componentes
+ * personalizados Graphics2D: tarjetas elevadas, botones con hover, campos redondeados
+ * con placeholder, insignias (pills) y WrapLayout responsivo.
  */
 public final class UiTheme {
 
     // Fondos y superficies claras cálidas
     public static final Color BG_CANVAS = new Color(246, 242, 234);     // #F6F2EA Crema alabastro
-    public static final Color BG_HEADER = new Color(236, 228, 214);     // #ECE4D6 Pergamino suave
-    public static final Color BG_CARD = new Color(255, 253, 249);       // #FFFDF9 Marfil limpio
-    public static final Color BG_SUBCARD = new Color(250, 246, 238);    // #FAF6EE Crema claro
-    public static final Color BG_ALT_ROW = new Color(243, 236, 223);    // #F3ECDF Fila alterna suave
-    public static final Color BG_INPUT = new Color(255, 255, 255);      // #FFFFFF Blanco limpio
-    public static final Color BORDER_SUBTLE = new Color(216, 204, 184); // #D8CCB8 Arena cálida
+    public static final Color BG_HEADER = new Color(255, 253, 249);     // #FFFDF9 Cabecera limpia
+    public static final Color BG_CARD = new Color(255, 253, 249);       // #FFFDF9 Tarjeta marfil
+    public static final Color BG_SUBCARD = new Color(249, 245, 237);    // #F9F5ED Subsuperficie cálida
+    public static final Color BG_ALT_ROW = new Color(248, 244, 236);    // #F8F4EC Fila alterna sutil
+    public static final Color BG_INPUT = new Color(255, 255, 255);      // #FFFFFF Campo blanco
+    public static final Color BORDER_SUBTLE = new Color(224, 214, 198); // #E0D6C6 Borde fino
+    public static final Color BORDER_FOCUS = new Color(154, 91, 26);    // #9A5B1A Foco cálido
 
-    // Tipografía cálida de alto contraste
-    public static final Color TEXT_PRIMARY = new Color(43, 36, 29);     // #2B241D Expreso oscuro
-    public static final Color TEXT_SECONDARY = new Color(107, 91, 75);  // #6B5B4B Nogal medio
-    public static final Color TEXT_MUTED = new Color(138, 122, 106);    // #8A7A6A Piedra cálida
+    // Tipografía cálida moderna
+    public static final String FONT_FAMILY = resolveUiFont();
+    public static final Color TEXT_PRIMARY = new Color(39, 32, 26);     // #27201A Expreso
+    public static final Color TEXT_SECONDARY = new Color(108, 93, 78);  // #6C5D4E Nogal medio
+    public static final Color TEXT_MUTED = new Color(148, 134, 118);    // #948676 Piedra suave
 
-    // Acentos elegantes y armónicos sobre fondo crema
-    public static final Color ACCENT_EMERALD = new Color(61, 122, 90);  // #3D7A5A Verde bosque
-    public static final Color ACCENT_INDIGO = new Color(59, 103, 140);  // #3B678C Azul pizarra clásico
-    public static final Color ACCENT_VIOLET = new Color(123, 92, 135);  // #7B5C87 Ciruela suave
-    public static final Color ACCENT_AMBER = new Color(196, 131, 41);   // #C48329 Ámbar miel
-    public static final Color ACCENT_ROSE = new Color(181, 75, 85);     // #B54B55 Burdeos suave
-    public static final Color ACCENT_SLATE = new Color(118, 104, 90);   // #76685A Topo cálido
-    public static final Color ACCENT_BRAND = new Color(122, 74, 36);    // #7A4A24 Caoba marca
-    public static final Color ACCENT_CODE_TEXT = new Color(154, 91, 26);// #9A5B1A Bronce legible
-    public static final Color BADGE_TURN_BG = new Color(243, 226, 186); // #F3E2BA Oro suave
-    public static final Color BADGE_TURN_FG = new Color(90, 59, 18);    // #5A3B12 Nogal texto
-    public static final Color TABLE_SELECT_BG = new Color(224, 206, 178);
-    public static final Color STATUS_OK = new Color(37, 107, 69);       // #256B45 Verde lectura
-    public static final Color STATUS_ERR = new Color(179, 58, 68);      // #B33A44 Carmesí lectura
+    // Acentos semánticos
+    public static final Color ACCENT_EMERALD = new Color(56, 128, 92);  // #38805C Verde bosque
+    public static final Color ACCENT_INDIGO = new Color(58, 102, 144);  // #3A6690 Azul pizarra
+    public static final Color ACCENT_VIOLET = new Color(122, 92, 140);  // #7A5C8C Ciruela suave
+    public static final Color ACCENT_AMBER = new Color(198, 132, 42);   // #C6842A Ámbar miel
+    public static final Color ACCENT_ROSE = new Color(186, 74, 86);     // #BA4A56 Burdeos suave
+    public static final Color ACCENT_SLATE = new Color(116, 104, 92);   // #74685C Topo cálido
+    public static final Color ACCENT_BRAND = new Color(115, 68, 32);    // #734420 Caoba
+    public static final Color ACCENT_CODE_TEXT = new Color(154, 91, 26);// #9A5B1A Bronce
+    public static final Color BADGE_TURN_BG = new Color(246, 232, 198); // #F6E8C6 Oro suave
+    public static final Color BADGE_TURN_FG = new Color(92, 60, 18);    // #5C3C12 Nogal texto
+    public static final Color TABLE_SELECT_BG = new Color(235, 223, 203);
+    public static final Color STATUS_OK = new Color(38, 114, 74);
+    public static final Color STATUS_ERR = new Color(180, 56, 66);
 
     // Tablero clásico de madera cálida (Arce crema + Nogal miel)
-    public static final Color BOARD_LIGHT = new Color(243, 227, 199);       // #F3E3C7 Arce crema
-    public static final Color BOARD_DARK = new Color(184, 132, 86);         // #B88456 Nogal cálido
-    public static final Color BOARD_LAST_LIGHT = new Color(239, 217, 126);  // #EFD97E Arena dorada
-    public static final Color BOARD_LAST_DARK = new Color(207, 168, 70);    // #CFA846 Ocre suave
-    public static final Color BOARD_SELECTED = new Color(230, 194, 76);     // #E6C24C Dorado selección
-    public static final Color BOARD_FRAME = new Color(92, 64, 40);          // #5C4028 Marco nogal oscuro
-    public static final Color BOARD_FRAME_REPLAY = new Color(59, 103, 140); // #3B678C Marco replay
+    public static final Color BOARD_LIGHT = new Color(243, 227, 199);       // #F3E3C7
+    public static final Color BOARD_DARK = new Color(184, 132, 86);         // #B88456
+    public static final Color BOARD_LAST_LIGHT = new Color(242, 222, 134);  // #F2DE86
+    public static final Color BOARD_LAST_DARK = new Color(209, 170, 74);    // #D1AA4A
+    public static final Color BOARD_SELECTED = new Color(234, 198, 78);     // #EAC64E
+    public static final Color BOARD_FRAME = new Color(92, 64, 40);          // #5C4028
+    public static final Color BOARD_FRAME_REPLAY = new Color(58, 102, 144); // #3A6690
 
     private UiTheme() {
     }
 
-    public static void applyLookAndFeel() {
-        try {
-            UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
-        } catch (Exception ignored) {
+    private static String resolveUiFont() {
+        String[] preferred = {"Segoe UI", "Inter", "SF Pro Text", "SansSerif"};
+        String[] available = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
+        for (String candidate : preferred) {
+            for (String f : available) {
+                if (f.equalsIgnoreCase(candidate)) {
+                    return f;
+                }
+            }
         }
-        UIManager.put("TabbedPane.background", BG_HEADER);
-        UIManager.put("TabbedPane.foreground", TEXT_SECONDARY);
-        UIManager.put("TabbedPane.selected", BG_CARD);
-        UIManager.put("TabbedPane.selectedForeground", TEXT_PRIMARY);
-        UIManager.put("TabbedPane.contentAreaColor", BG_CANVAS);
-        UIManager.put("TabbedPane.focus", ACCENT_BRAND);
-        UIManager.put("TabbedPane.borderHightlightColor", BORDER_SUBTLE);
-        UIManager.put("TabbedPane.darkShadow", BORDER_SUBTLE);
-        UIManager.put("SplitPane.background", BG_CANVAS);
-        UIManager.put("SplitPaneDivider.border", BorderFactory.createEmptyBorder());
-        UIManager.put("OptionPane.background", BG_CARD);
-        UIManager.put("Panel.background", BG_CANVAS);
+        return "SansSerif";
     }
 
-    public static JPanel createCard(String title) {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBackground(BG_CARD);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER_SUBTLE, 1, true),
-                new EmptyBorder(10, 12, 10, 12)
-        ));
+    public static Font font(int style, int size) {
+        return new Font(FONT_FAMILY, style, size);
+    }
+
+    public static Font symbolFont(int size) {
+        return new Font("Segoe UI Symbol", Font.PLAIN, size);
+    }
+
+    public static Icon createCrownIcon(Color color, int size) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                double s = size / 20.0;
+                g2.setColor(color);
+                java.awt.geom.Path2D crown = new java.awt.geom.Path2D.Double();
+                crown.moveTo(x + 2 * s, y + 16 * s);
+                crown.lineTo(x + 18 * s, y + 16 * s);
+                crown.lineTo(x + 19 * s, y + 6 * s);
+                crown.lineTo(x + 14 * s, y + 10 * s);
+                crown.lineTo(x + 10 * s, y + 4 * s);
+                crown.lineTo(x + 6 * s, y + 10 * s);
+                crown.lineTo(x + 1 * s, y + 6 * s);
+                crown.closePath();
+                g2.fill(crown);
+                g2.fillRoundRect((int) (x + 2 * s), (int) (y + 17 * s), (int) (16 * s), (int) Math.max(2, 2 * s), 2, 2);
+                g2.dispose();
+            }
+
+            @Override public int getIconWidth() { return size; }
+            @Override public int getIconHeight() { return size; }
+        };
+    }
+
+    public static void applyLookAndFeel() {
+        try {
+            FlatLightLaf.setup();
+        } catch (Exception ignored) {
+        }
+        UIManager.put("Component.arc", 10);
+        UIManager.put("Button.arc", 10);
+        UIManager.put("TextComponent.arc", 10);
+        UIManager.put("ScrollBar.thumbArc", 999);
+        UIManager.put("ScrollBar.width", 8);
+        UIManager.put("ScrollBar.thumb", new Color(200, 188, 170));
+        UIManager.put("ScrollBar.hoverThumbColor", new Color(172, 158, 138));
+        UIManager.put("ScrollBar.track", BG_CARD);
+        UIManager.put("SplitPane.background", BG_CANVAS);
+        UIManager.put("SplitPaneDivider.gripDotCount", 3);
+        UIManager.put("SplitPaneDivider.gripColor", BORDER_SUBTLE);
+        UIManager.put("Panel.background", BG_CANVAS);
+        UIManager.put("OptionPane.background", BG_CARD);
+    }
+
+    public static RoundedPanel createCard(String title) {
+        RoundedPanel panel = new RoundedPanel(16, BG_CARD, BORDER_SUBTLE, true);
+        panel.setLayout(new BorderLayout(10, 10));
+        panel.setBorder(new EmptyBorder(14, 16, 14, 16));
         if (title != null && !title.isBlank()) {
             JLabel lbl = new JLabel(title);
             lbl.setForeground(TEXT_SECONDARY);
-            lbl.setFont(new Font("SansSerif", Font.BOLD, 12));
+            lbl.setFont(font(Font.BOLD, 12));
             panel.add(lbl, BorderLayout.NORTH);
         }
         return panel;
     }
 
-    public static JTextField createTextField(String initialText) {
-        JTextField tf = new JTextField(initialText);
-        tf.setBackground(BG_INPUT);
-        tf.setForeground(TEXT_PRIMARY);
-        tf.setCaretColor(TEXT_PRIMARY);
-        tf.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        tf.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER_SUBTLE),
-                new EmptyBorder(6, 9, 6, 9)
-        ));
-        return tf;
+    public static ModernTextField createTextField(String initialText, String placeholder) {
+        return new ModernTextField(initialText, placeholder);
     }
 
-    public static JButton createButton(String text, Color bg) {
-        JButton btn = new JButton(text);
-        btn.setBackground(bg);
-        btn.setForeground(Color.WHITE);
-        btn.setFocusPainted(false);
-        btn.setOpaque(true);
-        btn.setFont(new Font("SansSerif", Font.BOLD, 12));
-        btn.setBorder(new EmptyBorder(7, 13, 7, 13));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return btn;
+    public static ModernTextField createTextField(String initialText) {
+        return new ModernTextField(initialText, "");
+    }
+
+    public static ModernButton createButton(String text, Color bg) {
+        return new ModernButton(text, bg, Color.WHITE, 10);
+    }
+
+    public static ModernButton createSoftButton(String text, Color bg, Color fg) {
+        return new ModernButton(text, bg, fg, 10);
+    }
+
+    public static PillBadge createBadge(String text, Color bg, Color fg) {
+        return new PillBadge(text, bg, fg);
+    }
+
+    public static Color blend(Color c1, Color c2, float ratio) {
+        float inv = 1f - ratio;
+        int r = Math.min(255, Math.max(0, Math.round(c1.getRed() * inv + c2.getRed() * ratio)));
+        int g = Math.min(255, Math.max(0, Math.round(c1.getGreen() * inv + c2.getGreen() * ratio)));
+        int b = Math.min(255, Math.max(0, Math.round(c1.getBlue() * inv + c2.getBlue() * ratio)));
+        return new Color(r, g, b);
+    }
+
+    /**
+     * Panel con esquinas redondeadas suaves y sombra difusa moderna.
+     */
+    public static class RoundedPanel extends JPanel {
+        private final int radius;
+        private final Color fillColor;
+        private final Color borderColor;
+        private final boolean shadow;
+
+        public RoundedPanel(int radius, Color fillColor, Color borderColor, boolean shadow) {
+            this.radius = radius;
+            this.fillColor = fillColor;
+            this.borderColor = borderColor;
+            this.shadow = shadow;
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int pad = shadow ? 3 : 0;
+            int w = getWidth() - pad * 2;
+            int h = getHeight() - pad * 2;
+
+            if (shadow) {
+                g2.setColor(new Color(43, 36, 29, 14));
+                g2.fill(new RoundRectangle2D.Double(pad, pad + 2, w, h, radius, radius));
+                g2.setColor(new Color(43, 36, 29, 8));
+                g2.fill(new RoundRectangle2D.Double(pad - 1, pad + 3, w + 2, h + 1, radius + 2, radius + 2));
+            }
+
+            g2.setColor(fillColor);
+            g2.fill(new RoundRectangle2D.Double(pad, pad, w, h, radius, radius));
+
+            if (borderColor != null) {
+                g2.setColor(borderColor);
+                g2.setStroke(new BasicStroke(1f));
+                g2.draw(new RoundRectangle2D.Double(pad + 0.5, pad + 0.5, w - 1, h - 1, radius, radius));
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    /**
+     * Botón moderno redondeado con transición suave en hover/press y sin bordes clásicos.
+     */
+    public static class ModernButton extends JButton {
+        private Color baseColor;
+        private Color textColor;
+        private final int radius;
+        private boolean hovered = false;
+        private boolean pressed = false;
+
+        public ModernButton(String text, Color baseColor, Color textColor, int radius) {
+            super(text);
+            this.baseColor = baseColor;
+            this.textColor = textColor;
+            this.radius = radius;
+
+            setFont(font(Font.BOLD, 12));
+            setForeground(textColor);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setBorder(new EmptyBorder(8, 15, 8, 15));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { hovered = true; repaint(); }
+                @Override public void mouseExited(MouseEvent e) { hovered = false; pressed = false; repaint(); }
+                @Override public void mousePressed(MouseEvent e) { pressed = true; repaint(); }
+                @Override public void mouseReleased(MouseEvent e) { pressed = false; repaint(); }
+            });
+        }
+
+        public void setButtonColors(Color bg, Color fg) {
+            this.baseColor = bg;
+            this.textColor = fg;
+            setForeground(fg);
+            repaint();
+        }
+
+        @Override
+        public void setBackground(Color bg) {
+            if (bg != null) {
+                this.baseColor = bg;
+            }
+            super.setBackground(bg);
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            Color paintColor = baseColor != null ? baseColor : ACCENT_INDIGO;
+            if (!isEnabled()) {
+                paintColor = blend(paintColor, BG_CANVAS, 0.55f);
+            } else if (pressed) {
+                paintColor = blend(paintColor, Color.BLACK, 0.14f);
+            } else if (hovered) {
+                paintColor = blend(paintColor, Color.WHITE, 0.12f);
+            }
+
+            g2.setColor(paintColor);
+            g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), radius, radius));
+            g2.dispose();
+
+            setForeground(isEnabled() ? textColor : blend(textColor, BG_CANVAS, 0.35f));
+            super.paintComponent(g);
+        }
+    }
+
+    /**
+     * Campo de texto moderno redondeado con borde animado al enfocar y placeholder.
+     */
+    public static class ModernTextField extends JTextField {
+        private final String placeholder;
+        private boolean focused = false;
+
+        public ModernTextField(String text, String placeholder) {
+            super(text);
+            this.placeholder = placeholder == null ? "" : placeholder;
+            setOpaque(false);
+            setFont(font(Font.PLAIN, 13));
+            setForeground(TEXT_PRIMARY);
+            setCaretColor(TEXT_PRIMARY);
+            setBorder(new EmptyBorder(8, 12, 8, 12));
+
+            addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent e) { focused = true; repaint(); }
+                @Override public void focusLost(FocusEvent e) { focused = false; repaint(); }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            g2.setColor(BG_INPUT);
+            g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
+
+            g2.setColor(focused ? BORDER_FOCUS : BORDER_SUBTLE);
+            g2.setStroke(new BasicStroke(focused ? 1.5f : 1f));
+            g2.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 2, getHeight() - 2, 10, 10));
+            g2.dispose();
+
+            super.paintComponent(g);
+
+            if (getText().isEmpty() && !placeholder.isEmpty()) {
+                Graphics2D gp = (Graphics2D) g.create();
+                gp.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                gp.setColor(TEXT_MUTED);
+                gp.setFont(getFont());
+                Insets ins = getInsets();
+                FontMetrics fm = gp.getFontMetrics();
+                int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+                gp.drawString(placeholder, ins.left + 1, y);
+                gp.dispose();
+            }
+        }
+    }
+
+    /**
+     * Etiqueta tipo píldora (Pill Badge) para estado de turno, código o modo Replay.
+     */
+    public static class PillBadge extends JLabel {
+        private Color pillBg;
+
+        public PillBadge(String text, Color bg, Color fg) {
+            super(text);
+            this.pillBg = bg;
+            setForeground(fg);
+            setFont(font(Font.BOLD, 12));
+            setOpaque(false);
+            setBorder(new EmptyBorder(5, 12, 5, 12));
+        }
+
+        public void setPillStyle(Color bg, Color fg) {
+            this.pillBg = bg;
+            setForeground(fg);
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(pillBg);
+            g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), getHeight(), getHeight()));
+            g2.dispose();
+            super.paintComponent(g);
+        }
     }
 
     /**

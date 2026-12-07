@@ -9,10 +9,10 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Panel lateral de Histórico, Modo Replay paso a paso (Patrón Iterator en backend)
- * y Evaluador de Balance Material / Piezas Capturadas (aportación propia).
+ * Panel lateral moderno de Histórico, Modo Replay paso a paso
+ * y Evaluador de Balance Material / Piezas Capturadas.
  */
-public class HistoryReplayPanel extends JPanel {
+public class HistoryReplayPanel extends UiTheme.RoundedPanel {
 
     private final ChessClientController controller;
     private final JLabel materialSummaryLabel;
@@ -21,57 +21,61 @@ public class HistoryReplayPanel extends JPanel {
     private final JLabel replayStepLabel;
     private final DefaultListModel<String> moveListModel;
     private final JList<String> moveList;
-    private final JButton btnFirst;
-    private final JButton btnPrev;
-    private final JButton btnNext;
-    private final JButton btnLast;
-    private final JButton btnToggleReplay;
+    private final UiTheme.ModernButton btnFirst;
+    private final UiTheme.ModernButton btnPrev;
+    private final UiTheme.ModernButton btnNext;
+    private final UiTheme.ModernButton btnLast;
+    private final UiTheme.ModernButton btnToggleReplay;
 
     private boolean updatingList = false;
 
     public HistoryReplayPanel(ChessClientController controller) {
+        super(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         this.controller = controller;
-        setLayout(new BorderLayout(8, 8));
+        setLayout(new BorderLayout(8, 10));
         setMinimumSize(new Dimension(200, 160));
-        setBackground(UiTheme.BG_CARD);
-        setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE, 1, true),
-                new EmptyBorder(10, 10, 10, 10)
-        ));
+        setBorder(new EmptyBorder(14, 14, 14, 14));
 
-        // ---- Evaluador de material ----
-        JPanel materialBox = new JPanel(new GridLayout(3, 1, 2, 2));
-        materialBox.setBackground(UiTheme.BG_SUBCARD);
-        materialBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE),
-                new EmptyBorder(7, 9, 7, 9)
-        ));
+        // ---- Tarjeta interior de balance material ----
+        UiTheme.RoundedPanel materialBox = new UiTheme.RoundedPanel(12, UiTheme.BG_SUBCARD, new Color(234, 226, 212), false);
+        materialBox.setLayout(new GridLayout(3, 1, 2, 3));
+        materialBox.setBorder(new EmptyBorder(9, 12, 9, 12));
 
         materialSummaryLabel = new JLabel("Balance material: Igualado (0)");
         materialSummaryLabel.setForeground(UiTheme.STATUS_OK);
-        materialSummaryLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
+        materialSummaryLabel.setFont(UiTheme.font(Font.BOLD, 12));
 
         capturedWhiteLabel = new JLabel("Capturadas por Blancas: —");
         capturedWhiteLabel.setForeground(UiTheme.TEXT_PRIMARY);
-        capturedWhiteLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        capturedWhiteLabel.setFont(UiTheme.symbolFont(13));
 
         capturedBlackLabel = new JLabel("Capturadas por Negras: —");
         capturedBlackLabel.setForeground(UiTheme.TEXT_PRIMARY);
-        capturedBlackLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        capturedBlackLabel.setFont(UiTheme.symbolFont(13));
 
         materialBox.add(materialSummaryLabel);
         materialBox.add(capturedWhiteLabel);
         materialBox.add(capturedBlackLabel);
         add(materialBox, BorderLayout.NORTH);
 
-        // ---- Lista de movimientos ----
+        // ---- Sección central de histórico ----
+        JPanel historySection = new JPanel(new BorderLayout(0, 6));
+        historySection.setOpaque(false);
+
+        JLabel historyTitle = new JLabel("HISTÓRICO DE MOVIMIENTOS");
+        historyTitle.setForeground(UiTheme.TEXT_SECONDARY);
+        historyTitle.setFont(UiTheme.font(Font.BOLD, 11));
+        historySection.add(historyTitle, BorderLayout.NORTH);
+
         moveListModel = new DefaultListModel<>();
         moveList = new JList<>(moveListModel);
-        moveList.setBackground(UiTheme.BG_INPUT);
+        moveList.setBackground(UiTheme.BG_SUBCARD);
         moveList.setForeground(UiTheme.TEXT_PRIMARY);
-        moveList.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        moveList.setFont(new Font("Consolas", Font.PLAIN, 12));
+        moveList.setFixedCellHeight(24);
         moveList.setSelectionBackground(UiTheme.ACCENT_INDIGO);
         moveList.setSelectionForeground(Color.WHITE);
+        moveList.setBorder(new EmptyBorder(4, 6, 4, 6));
         moveList.addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting() && !updatingList && controller.isReplayMode()) {
                 int idx = moveList.getSelectedIndex();
@@ -82,29 +86,25 @@ public class HistoryReplayPanel extends JPanel {
         });
 
         JScrollPane scroll = new JScrollPane(moveList);
-        scroll.setBorder(BorderFactory.createTitledBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE),
-                "Histórico de movimientos",
-                0, 0, new Font("SansSerif", Font.BOLD, 12), UiTheme.TEXT_SECONDARY
-        ));
-        scroll.setBackground(UiTheme.BG_CARD);
-        scroll.getViewport().setBackground(UiTheme.BG_INPUT);
-        add(scroll, BorderLayout.CENTER);
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
+        scroll.getViewport().setBackground(UiTheme.BG_SUBCARD);
+        historySection.add(scroll, BorderLayout.CENTER);
+        add(historySection, BorderLayout.CENTER);
 
         // ---- Controles de Replay ----
-        JPanel replayControls = new JPanel(new BorderLayout(6, 6));
+        JPanel replayControls = new JPanel(new BorderLayout(6, 8));
         replayControls.setOpaque(false);
 
         replayStepLabel = new JLabel("En directo", SwingConstants.CENTER);
         replayStepLabel.setForeground(UiTheme.TEXT_SECONDARY);
-        replayStepLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
+        replayStepLabel.setFont(UiTheme.font(Font.BOLD, 12));
 
         JPanel navButtons = new JPanel(new GridLayout(1, 4, 6, 0));
         navButtons.setOpaque(false);
-        btnFirst = navButton("|<");
-        btnPrev = navButton("<");
-        btnNext = navButton(">");
-        btnLast = navButton(">|");
+        btnFirst = UiTheme.createSoftButton("|<", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        btnPrev = UiTheme.createSoftButton("<", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        btnNext = UiTheme.createSoftButton(">", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        btnLast = UiTheme.createSoftButton(">|", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
 
         btnFirst.addActionListener(e -> controller.replayFirst());
         btnPrev.addActionListener(e -> controller.replayPrev());
@@ -150,13 +150,13 @@ public class HistoryReplayPanel extends JPanel {
         if (moves != null) {
             for (MoveView m : moves) {
                 String sideTag = (m.number() % 2 == 1) ? "B" : "N";
-                moveListModel.addElement(String.format("%2d. [%s] %-10s (%s)", m.number(), sideTag, m.notation(), m.player()));
+                moveListModel.addElement(String.format("%2d. [%s] %-9s (%s)", m.number(), sideTag, m.notation(), m.player()));
             }
         }
         updatingList = false;
-        replayStepLabel.setText("En directo (" + (moves == null ? 0 : moves.size()) + " jugadas)");
+        replayStepLabel.setText("En directo  •  " + (moves == null ? 0 : moves.size()) + " jugadas");
         btnToggleReplay.setText("Abrir Replay / Histórico");
-        btnToggleReplay.setBackground(UiTheme.ACCENT_AMBER);
+        btnToggleReplay.setButtonColors(UiTheme.ACCENT_AMBER, Color.WHITE);
         setReplayButtonsEnabled(false);
     }
 
@@ -173,7 +173,7 @@ public class HistoryReplayPanel extends JPanel {
             } else {
                 MoveView m = step.move();
                 String sideTag = (step.ply() % 2 == 1) ? "B" : "N";
-                moveListModel.addElement(String.format("%2d. [%s] %-10s (%s)", step.ply(), sideTag, m.notation(), m.player()));
+                moveListModel.addElement(String.format("%2d. [%s] %-9s (%s)", step.ply(), sideTag, m.notation(), m.player()));
             }
         }
         int safe = Math.max(0, Math.min(stepIndex, history.steps().size() - 1));
@@ -183,16 +183,16 @@ public class HistoryReplayPanel extends JPanel {
 
         ReplayStepView current = history.steps().get(safe);
         updateMaterial(current.material());
-        replayStepLabel.setText("REPLAY: Jugada " + safe + " / " + (history.steps().size() - 1));
+        replayStepLabel.setText("REPLAY  •  Jugada " + safe + " de " + (history.steps().size() - 1));
         btnToggleReplay.setText("Salir de Replay (volver a directo)");
-        btnToggleReplay.setBackground(UiTheme.ACCENT_INDIGO);
+        btnToggleReplay.setButtonColors(UiTheme.ACCENT_INDIGO, Color.WHITE);
         setReplayButtonsEnabled(true);
     }
 
     private void updateMaterial(MaterialView material) {
         if (material == null) return;
         materialSummaryLabel.setText("Balance: " + material.summary()
-                + " (B:" + material.whitePoints() + " / N:" + material.blackPoints() + ")");
+                + "  (B:" + material.whitePoints() + " / N:" + material.blackPoints() + ")");
         capturedWhiteLabel.setText("Capturadas por Blancas: " + formatCaptured(material.capturedByWhite()));
         capturedBlackLabel.setText("Capturadas por Negras: " + formatCaptured(material.capturedByBlack()));
     }
@@ -207,9 +207,5 @@ public class HistoryReplayPanel extends JPanel {
         btnPrev.setEnabled(enabled);
         btnNext.setEnabled(enabled);
         btnLast.setEnabled(enabled);
-    }
-
-    private JButton navButton(String label) {
-        return UiTheme.createButton(label, UiTheme.ACCENT_SLATE);
     }
 }

@@ -13,6 +13,7 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
@@ -23,13 +24,13 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * Componente visual de tablero 8x8 completamente adaptable a cualquier tamaño de ventana,
- * con paleta torneo Marfil/Verde Salvia y renderizado vectorial anti-aliased.
+ * Tablero 8x8 moderno y adaptable con esquinas redondeadas, sombra difusa,
+ * paleta de madera cálida (Arce & Nogal) y piezas vectoriales nítidas.
  */
 public class BoardPanel extends JPanel {
 
-    private static final Color LEGAL_DOT = new Color(24, 38, 28, 105);
-    private static final Color CAPTURE_RING = new Color(201, 74, 90, 175);
+    private static final Color LEGAL_DOT = new Color(43, 36, 29, 85);
+    private static final Color CAPTURE_RING = new Color(186, 74, 86, 185);
 
     private Board board = Board.startingPosition();
     private Square selectedSquare;
@@ -41,7 +42,7 @@ public class BoardPanel extends JPanel {
     public BoardPanel(Consumer<Square> onSquareClicked) {
         setPreferredSize(new Dimension(520, 520));
         setMinimumSize(new Dimension(240, 240));
-        setBackground(UiTheme.BG_CANVAS);
+        setOpaque(false);
 
         addMouseListener(new MouseAdapter() {
             @Override
@@ -65,7 +66,7 @@ public class BoardPanel extends JPanel {
     }
 
     private Square pixelToSquare(int x, int y) {
-        int available = Math.min(getWidth(), getHeight()) - 20;
+        int available = Math.min(getWidth(), getHeight()) - 28;
         if (available <= 0) return null;
         int tile = Math.max(24, available / 8);
         int actualSize = tile * 8;
@@ -88,19 +89,27 @@ public class BoardPanel extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        int available = Math.min(getWidth(), getHeight()) - 20;
+        int available = Math.min(getWidth(), getHeight()) - 28;
         int tile = Math.max(24, available / 8);
         int actualSize = tile * 8;
         int offsetX = (getWidth() - actualSize) / 2;
         int offsetY = (getHeight() - actualSize) / 2;
 
-        // Sombra suave y marco exterior moderno
-        g2.setColor(new Color(0, 0, 0, 75));
-        g2.fill(new RoundRectangle2D.Double(offsetX - 5, offsetY - 4, actualSize + 14, actualSize + 14, 14, 14));
-        g2.setColor(replayBanner ? UiTheme.BOARD_FRAME_REPLAY : UiTheme.BOARD_FRAME);
-        g2.fill(new RoundRectangle2D.Double(offsetX - 6, offsetY - 6, actualSize + 12, actualSize + 12, 12, 12));
+        // Sombra suave multicapa estilo moderno
+        g2.setColor(new Color(43, 36, 29, 18));
+        g2.fill(new RoundRectangle2D.Double(offsetX - 8, offsetY - 4, actualSize + 16, actualSize + 18, 22, 22));
+        g2.setColor(new Color(43, 36, 29, 28));
+        g2.fill(new RoundRectangle2D.Double(offsetX - 6, offsetY - 3, actualSize + 12, actualSize + 14, 18, 18));
 
-        Font coordFont = new Font("SansSerif", Font.BOLD, Math.max(9, tile / 6));
+        // Marco fino moderno
+        g2.setColor(replayBanner ? UiTheme.BOARD_FRAME_REPLAY : UiTheme.BOARD_FRAME);
+        g2.fill(new RoundRectangle2D.Double(offsetX - 5, offsetY - 5, actualSize + 10, actualSize + 10, 16, 16));
+
+        // Recorte redondeado para el tablero interior
+        Shape prevClip = g2.getClip();
+        g2.setClip(new RoundRectangle2D.Double(offsetX, offsetY, actualSize, actualSize, 12, 12));
+
+        Font coordFont = UiTheme.font(Font.BOLD, Math.max(9, tile / 6));
         g2.setFont(coordFont);
 
         Square lastFrom = lastMove != null ? Square.of(lastMove.from()) : null;
@@ -128,16 +137,16 @@ public class BoardPanel extends JPanel {
                 g2.setColor(tileColor);
                 g2.fillRect(sx, sy, tile, tile);
 
-                // Coordenadas en los bordes
+                // Coordenadas sutiles
                 Color coordColor = isLight ? UiTheme.BOARD_DARK : UiTheme.BOARD_LIGHT;
                 g2.setColor(coordColor);
                 if (col == 0) {
-                    g2.drawString(String.valueOf(square.rank().symbol()), sx + 3, sy + coordFont.getSize() + 1);
+                    g2.drawString(String.valueOf(square.rank().symbol()), sx + 4, sy + coordFont.getSize() + 2);
                 }
                 if (row == 7) {
                     String fileLabel = String.valueOf(square.file().symbol());
                     int w = g2.getFontMetrics().stringWidth(fileLabel);
-                    g2.drawString(fileLabel, sx + tile - w - 3, sy + tile - 3);
+                    g2.drawString(fileLabel, sx + tile - w - 4, sy + tile - 4);
                 }
 
                 // Indicadores de casillas legales
@@ -145,11 +154,11 @@ public class BoardPanel extends JPanel {
                 if (legalTargets.contains(square)) {
                     if (pieceOpt.isPresent()) {
                         g2.setColor(CAPTURE_RING);
-                        g2.setStroke(new BasicStroke(Math.max(2.5f, tile * 0.08f)));
+                        g2.setStroke(new BasicStroke(Math.max(2.6f, tile * 0.08f)));
                         g2.draw(new Ellipse2D.Double(sx + tile * 0.09, sy + tile * 0.09, tile * 0.82, tile * 0.82));
                     } else {
                         g2.setColor(LEGAL_DOT);
-                        double r = tile * 0.28;
+                        double r = tile * 0.27;
                         g2.fill(new Ellipse2D.Double(sx + (tile - r) / 2.0, sy + (tile - r) / 2.0, r, r));
                     }
                 }
@@ -160,6 +169,7 @@ public class BoardPanel extends JPanel {
             }
         }
 
+        g2.setClip(prevClip);
         g2.dispose();
     }
 
@@ -169,13 +179,12 @@ public class BoardPanel extends JPanel {
 
         Color fill = piece.isWhite() ? new Color(255, 253, 248) : new Color(47, 37, 30);
         Color stroke = piece.isWhite() ? new Color(58, 44, 32) : new Color(239, 230, 216);
-        Color detail = piece.isWhite() ? new Color(110, 92, 74) : new Color(198, 184, 166);
+        Color detail = piece.isWhite() ? new Color(115, 96, 78) : new Color(198, 184, 166);
 
-        // Sombra suave bajo la pieza
-        g2.setColor(new Color(0, 0, 0, 48));
+        g2.setColor(new Color(0, 0, 0, 42));
         g2.fill(new Ellipse2D.Double(sx + 20 * s, sy + 82 * s, 60 * s, 10 * s));
 
-        g2.setStroke(new BasicStroke((float) Math.max(1.3, 2.4 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setStroke(new BasicStroke((float) Math.max(1.3, 2.3 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
         if (piece.isPawn()) {
             Path2D body = new Path2D.Double();
@@ -268,7 +277,7 @@ public class BoardPanel extends JPanel {
             g2.drawLine((int) cx, (int) (sy + 11 * s), (int) cx, (int) (sy + 28 * s));
             g2.drawLine((int) (cx - 8 * s), (int) (sy + 18 * s), (int) (cx + 8 * s), (int) (sy + 18 * s));
 
-            g2.setStroke(new BasicStroke((float) Math.max(1.3, 2.4 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setStroke(new BasicStroke((float) Math.max(1.3, 2.3 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             Path2D king = new Path2D.Double();
             king.moveTo(sx + 22 * s, sy + 84 * s);
             king.lineTo(sx + 78 * s, sy + 84 * s);
@@ -282,7 +291,7 @@ public class BoardPanel extends JPanel {
         }
     }
 
-    private void fillAndStroke(Graphics2D g2, java.awt.Shape shape, Color fill, Color stroke) {
+    private void fillAndStroke(Graphics2D g2, Shape shape, Color fill, Color stroke) {
         g2.setColor(fill);
         g2.fill(shape);
         g2.setColor(stroke);

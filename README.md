@@ -26,7 +26,8 @@ Desarrollar un sistema distribuido de salas de ajedrez compuesto por **dos aplic
   - `org.xerial:sqlite-jdbc:3.47.1.0` — Persistencia relacional portable en SQLite.
   - `org.slf4j:slf4j-simple:2.0.16` — Trazabilidad y logs de auditoría.
   - `org.junit.jupiter:junit-jupiter:5.11.4` — Pruebas unitarias y de integración (ámbito `test`).
-  - **Frontend:** utiliza únicamente la librería estándar de Java 17 (`javax.swing`, `java.awt.Graphics2D`, `java.net.http.HttpClient` y `java.net.http.WebSocket`) junto a `gson` y `chess-core`.
+  - `com.formdev:flatlaf:3.5.4` — Look & Feel moderno para Swing en el módulo `frontend`.
+  - **Frontend:** utiliza la librería estándar de Java 17 (`javax.swing`, `java.awt.Graphics2D`, `java.net.http.HttpClient` y `java.net.http.WebSocket`) junto a `flatlaf`, `gson` y `chess-core`.
 
 ---
 

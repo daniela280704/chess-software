@@ -9,45 +9,42 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Panel de chat en tiempo real adaptable para los jugadores y espectadores de una sala.
+ * Panel moderno de chat en tiempo real con tarjeta elevada y campo redondeado con placeholder.
  */
-public class ChatPanel extends JPanel {
+public class ChatPanel extends UiTheme.RoundedPanel {
 
     private final JTextArea chatArea;
-    private final JTextField inputField;
+    private final UiTheme.ModernTextField inputField;
 
     public ChatPanel(ChessClientController controller) {
-        setLayout(new BorderLayout(6, 6));
+        super(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
+        setLayout(new BorderLayout(8, 8));
         setMinimumSize(new Dimension(200, 120));
-        setBackground(UiTheme.BG_CARD);
-        setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE, 1, true),
-                new EmptyBorder(8, 10, 8, 10)
-        ));
+        setBorder(new EmptyBorder(12, 14, 12, 14));
 
-        JLabel title = new JLabel("Chat de sala");
+        JLabel title = new JLabel("CHAT DE SALA");
         title.setForeground(UiTheme.TEXT_SECONDARY);
-        title.setFont(new Font("SansSerif", Font.BOLD, 12));
+        title.setFont(UiTheme.font(Font.BOLD, 11));
         add(title, BorderLayout.NORTH);
 
         chatArea = new JTextArea(5, 18);
         chatArea.setEditable(false);
         chatArea.setLineWrap(true);
         chatArea.setWrapStyleWord(true);
-        chatArea.setBackground(UiTheme.BG_INPUT);
+        chatArea.setBackground(UiTheme.BG_SUBCARD);
         chatArea.setForeground(UiTheme.TEXT_PRIMARY);
-        chatArea.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        chatArea.setBorder(new EmptyBorder(6, 8, 6, 8));
+        chatArea.setFont(UiTheme.font(Font.PLAIN, 12));
+        chatArea.setBorder(new EmptyBorder(8, 10, 8, 10));
 
         JScrollPane scroll = new JScrollPane(chatArea);
-        scroll.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
         add(scroll, BorderLayout.CENTER);
 
-        JPanel inputRow = new JPanel(new BorderLayout(6, 0));
+        JPanel inputRow = new JPanel(new BorderLayout(8, 0));
         inputRow.setOpaque(false);
-        inputField = UiTheme.createTextField("");
+        inputField = UiTheme.createTextField("", "Escribe un mensaje...");
 
-        JButton sendBtn = UiTheme.createButton("Enviar", UiTheme.ACCENT_INDIGO);
+        UiTheme.ModernButton sendBtn = UiTheme.createButton("Enviar", UiTheme.ACCENT_INDIGO);
 
         Runnable sendAction = () -> {
             String msg = inputField.getText();

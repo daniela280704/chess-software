@@ -13,16 +13,16 @@ import java.awt.event.ComponentEvent;
 import java.util.List;
 
 /**
- * Panel de Lobby adaptable: organiza las tarjetas en 1x3 en pantallas amplias
- * y las apila automáticamente en ventanas estrechas o divididas a media pantalla.
+ * Panel de Lobby moderno y adaptable con tarjetas elevadas, campos redondeados
+ * con placeholder y tabla minimalista con etiquetas de estado.
  */
 public class LobbyPanel extends JPanel {
 
     private final ChessClientController controller;
     private final JPanel topGrid;
-    private final JTextField userField;
-    private final JTextField roomNameField;
-    private final JTextField codeField;
+    private final UiTheme.ModernTextField userField;
+    private final UiTheme.ModernTextField roomNameField;
+    private final UiTheme.ModernTextField codeField;
     private final DefaultTableModel tableModel;
     private final JTable roomsTable;
     private List<RoomView> currentRooms = List.of();
@@ -30,18 +30,17 @@ public class LobbyPanel extends JPanel {
 
     public LobbyPanel(ChessClientController controller) {
         this.controller = controller;
-        setLayout(new BorderLayout(12, 12));
+        setLayout(new BorderLayout(14, 14));
         setBackground(UiTheme.BG_CANVAS);
-        setBorder(new EmptyBorder(14, 14, 14, 14));
+        setBorder(new EmptyBorder(16, 18, 16, 18));
 
-        // ---- Cabecera de usuario y acciones rápidas (adaptable 1x3 <-> 3x1) ----
-        topGrid = new JPanel(new GridLayout(1, 3, 12, 12));
+        // ---- Tarjetas superiores (1x3 en pantalla ancha, 3x1 en compacta) ----
+        topGrid = new JPanel(new GridLayout(1, 3, 14, 14));
         topGrid.setOpaque(false);
 
-        // Card 1: Perfil
-        JPanel userCard = UiTheme.createCard("1. Tu usuario");
-        userField = UiTheme.createTextField(controller.username());
-        JButton applyUserBtn = UiTheme.createButton("Aplicar usuario", UiTheme.ACCENT_SLATE);
+        UiTheme.RoundedPanel userCard = UiTheme.createCard("TU PERFIL");
+        userField = UiTheme.createTextField(controller.username(), "Nombre de jugador...");
+        UiTheme.ModernButton applyUserBtn = UiTheme.createSoftButton("Aplicar nombre", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         applyUserBtn.addActionListener(e -> {
             controller.setUsername(userField.getText());
             controller.refreshRooms();
@@ -49,10 +48,9 @@ public class LobbyPanel extends JPanel {
         userCard.add(userField, BorderLayout.CENTER);
         userCard.add(applyUserBtn, BorderLayout.SOUTH);
 
-        // Card 2: Crear Sala
-        JPanel createCard = UiTheme.createCard("2. Crear nueva sala");
-        roomNameField = UiTheme.createTextField("Partida IS2");
-        JButton createBtn = UiTheme.createButton("+ Crear Sala", UiTheme.ACCENT_EMERALD);
+        UiTheme.RoundedPanel createCard = UiTheme.createCard("CREAR NUEVA SALA");
+        roomNameField = UiTheme.createTextField("Partida IS2", "Nombre de la sala...");
+        UiTheme.ModernButton createBtn = UiTheme.createButton("+ Crear Sala", UiTheme.ACCENT_EMERALD);
         createBtn.addActionListener(e -> {
             controller.setUsername(userField.getText());
             controller.dispatch(() -> controller.createRoom(roomNameField.getText()));
@@ -60,18 +58,16 @@ public class LobbyPanel extends JPanel {
         createCard.add(roomNameField, BorderLayout.CENTER);
         createCard.add(createBtn, BorderLayout.SOUTH);
 
-        // Card 3: Unirse por código
-        JPanel codeCard = UiTheme.createCard("3. Unirse por código (6 caracteres)");
-        codeField = UiTheme.createTextField("");
-        codeField.setToolTipText("Ej: A7K9P2");
+        UiTheme.RoundedPanel codeCard = UiTheme.createCard("UNIRSE POR CÓDIGO");
+        codeField = UiTheme.createTextField("", "Código de 6 caracteres (ej. FJ3ETY)");
         JPanel codeButtons = new JPanel(new GridLayout(1, 2, 8, 0));
         codeButtons.setOpaque(false);
-        JButton joinCodeBtn = UiTheme.createButton("Jugar", UiTheme.ACCENT_INDIGO);
+        UiTheme.ModernButton joinCodeBtn = UiTheme.createButton("Jugar", UiTheme.ACCENT_INDIGO);
         joinCodeBtn.addActionListener(e -> {
             controller.setUsername(userField.getText());
             controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), false));
         });
-        JButton spectateCodeBtn = UiTheme.createButton("Espectar", UiTheme.ACCENT_VIOLET);
+        UiTheme.ModernButton spectateCodeBtn = UiTheme.createButton("Espectar", UiTheme.ACCENT_VIOLET);
         spectateCodeBtn.addActionListener(e -> {
             controller.setUsername(userField.getText());
             controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), true));
@@ -86,8 +82,9 @@ public class LobbyPanel extends JPanel {
         topGrid.add(codeCard);
         add(topGrid, BorderLayout.NORTH);
 
-        // ---- Tabla central de salas disponibles ----
-        JPanel tableCard = UiTheme.createCard("Salas disponibles e histórico persistido");
+        // ---- Tarjeta central con tabla moderna minimalista ----
+        UiTheme.RoundedPanel tableCard = UiTheme.createCard("SALAS DISPONIBLES E HISTÓRICO");
+
         String[] columns = {"Código", "Sala", "Blancas", "Negras", "Estado", "Jugadas", "Ganador"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
@@ -96,44 +93,51 @@ public class LobbyPanel extends JPanel {
             }
         };
         roomsTable = new JTable(tableModel);
-        roomsTable.setRowHeight(30);
+        roomsTable.setRowHeight(38);
         roomsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        roomsTable.setBackground(UiTheme.BG_SUBCARD);
+        roomsTable.setBackground(UiTheme.BG_CARD);
         roomsTable.setForeground(UiTheme.TEXT_PRIMARY);
-        roomsTable.setGridColor(UiTheme.BORDER_SUBTLE);
+        roomsTable.setShowVerticalLines(false);
+        roomsTable.setShowHorizontalLines(true);
+        roomsTable.setGridColor(new Color(238, 231, 220));
+        roomsTable.setIntercellSpacing(new Dimension(0, 1));
         roomsTable.setSelectionBackground(UiTheme.TABLE_SELECT_BG);
         roomsTable.setSelectionForeground(UiTheme.TEXT_PRIMARY);
         roomsTable.setFillsViewportHeight(true);
-        roomsTable.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        roomsTable.getTableHeader().setBackground(UiTheme.BG_HEADER);
-        roomsTable.getTableHeader().setForeground(UiTheme.TEXT_PRIMARY);
-        roomsTable.getTableHeader().setFont(new Font("SansSerif", Font.BOLD, 12));
-        roomsTable.setDefaultRenderer(Object.class, new AlternatingRowRenderer());
+        roomsTable.setFont(UiTheme.font(Font.PLAIN, 13));
+
+        roomsTable.getTableHeader().setBackground(UiTheme.BG_SUBCARD);
+        roomsTable.getTableHeader().setForeground(UiTheme.TEXT_SECONDARY);
+        roomsTable.getTableHeader().setFont(UiTheme.font(Font.BOLD, 12));
+        roomsTable.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE));
+        roomsTable.getTableHeader().setPreferredSize(new Dimension(0, 34));
+        roomsTable.setDefaultRenderer(Object.class, new ModernTableCellRenderer());
 
         JScrollPane scroll = new JScrollPane(roomsTable);
-        scroll.getViewport().setBackground(UiTheme.BG_SUBCARD);
-        scroll.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE));
+        scroll.getViewport().setBackground(UiTheme.BG_CARD);
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
         tableCard.add(scroll, BorderLayout.CENTER);
 
         // Barra inferior adaptable con WrapLayout
         JPanel actionsBar = new JPanel(new UiTheme.WrapLayout(FlowLayout.RIGHT, 8, 6));
         actionsBar.setOpaque(false);
-        JButton refreshBtn = UiTheme.createButton("Actualizar lista", UiTheme.ACCENT_SLATE);
+
+        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
 
-        JButton joinSelectedBtn = UiTheme.createButton("Entrar a jugar", UiTheme.ACCENT_INDIGO);
+        UiTheme.ModernButton joinSelectedBtn = UiTheme.createButton("Entrar a jugar", UiTheme.ACCENT_INDIGO);
         joinSelectedBtn.addActionListener(e -> withSelectedRoom(room -> {
             controller.setUsername(userField.getText());
             controller.dispatch(() -> controller.joinRoom(room.id(), false));
         }));
 
-        JButton spectateSelectedBtn = UiTheme.createButton("Espectar", UiTheme.ACCENT_VIOLET);
+        UiTheme.ModernButton spectateSelectedBtn = UiTheme.createButton("Espectar", UiTheme.ACCENT_VIOLET);
         spectateSelectedBtn.addActionListener(e -> withSelectedRoom(room -> {
             controller.setUsername(userField.getText());
             controller.dispatch(() -> controller.joinRoom(room.id(), true));
         }));
 
-        JButton replaySelectedBtn = UiTheme.createButton("Ver Histórico / Replay", UiTheme.ACCENT_AMBER);
+        UiTheme.ModernButton replaySelectedBtn = UiTheme.createButton("Histórico / Replay", UiTheme.ACCENT_AMBER);
         replaySelectedBtn.addActionListener(e -> withSelectedRoom(room ->
                 controller.dispatch(() -> controller.openHistoryReplay(room.id()))));
 
@@ -145,7 +149,6 @@ public class LobbyPanel extends JPanel {
 
         add(tableCard, BorderLayout.CENTER);
 
-        // Adaptación automática según ancho disponible
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
@@ -153,8 +156,8 @@ public class LobbyPanel extends JPanel {
                 if (shouldBeCompact != compactMode) {
                     compactMode = shouldBeCompact;
                     topGrid.setLayout(compactMode
-                            ? new GridLayout(3, 1, 8, 8)
-                            : new GridLayout(1, 3, 12, 12));
+                            ? new GridLayout(3, 1, 10, 10)
+                            : new GridLayout(1, 3, 14, 14));
                     revalidate();
                     repaint();
                 }
@@ -170,10 +173,10 @@ public class LobbyPanel extends JPanel {
                     room.code(),
                     room.name(),
                     room.whitePlayer(),
-                    room.blackPlayer() != null ? room.blackPlayer() : "(esperando...)",
+                    room.blackPlayer() != null ? room.blackPlayer() : "Esperando rival...",
                     room.status(),
                     room.moves() != null ? room.moves().size() : 0,
-                    room.winner() != null ? room.winner() : "-"
+                    room.winner() != null ? room.winner() : "—"
             });
         }
     }
@@ -187,21 +190,45 @@ public class LobbyPanel extends JPanel {
         action.accept(currentRooms.get(row));
     }
 
-    private static class AlternatingRowRenderer extends DefaultTableCellRenderer {
+    private static class ModernTableCellRenderer extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
-            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            label.setBorder(new EmptyBorder(0, 12, 0, 12));
+            label.setFont(column == 0 ? UiTheme.font(Font.BOLD, 13) : UiTheme.font(Font.PLAIN, 13));
+
             if (!isSelected) {
-                c.setBackground(row % 2 == 0 ? UiTheme.BG_CARD : UiTheme.BG_ALT_ROW);
-                c.setForeground(column == 0 ? UiTheme.ACCENT_CODE_TEXT : UiTheme.TEXT_PRIMARY);
+                label.setBackground(row % 2 == 0 ? UiTheme.BG_CARD : UiTheme.BG_ALT_ROW);
+                if (column == 0) {
+                    label.setForeground(UiTheme.ACCENT_CODE_TEXT);
+                } else if (column == 4 && value != null) {
+                    String st = value.toString();
+                    label.setFont(UiTheme.font(Font.BOLD, 11));
+                    label.setForeground(switch (st) {
+                        case "IN_PROGRESS" -> UiTheme.ACCENT_EMERALD;
+                        case "WAITING" -> UiTheme.ACCENT_AMBER;
+                        case "CHECK", "CHECKMATE" -> UiTheme.ACCENT_ROSE;
+                        default -> UiTheme.TEXT_SECONDARY;
+                    });
+                    label.setText(switch (st) {
+                        case "IN_PROGRESS" -> "● EN CURSO";
+                        case "WAITING" -> "○ ESPERANDO";
+                        case "CHECK" -> "▲ JAQUE";
+                        case "CHECKMATE" -> "★ JAQUE MATE";
+                        case "RESIGNED" -> "■ RENDICIÓN";
+                        case "STALEMATE" -> "◆ AHOGADO";
+                        default -> st;
+                    });
+                } else if (column == 3 && "Esperando rival...".equals(value)) {
+                    label.setForeground(UiTheme.TEXT_MUTED);
+                } else {
+                    label.setForeground(UiTheme.TEXT_PRIMARY);
+                }
             } else {
-                c.setBackground(UiTheme.TABLE_SELECT_BG);
-                c.setForeground(UiTheme.TEXT_PRIMARY);
+                label.setBackground(UiTheme.TABLE_SELECT_BG);
+                label.setForeground(UiTheme.TEXT_PRIMARY);
             }
-            if (c instanceof JComponent jc) {
-                jc.setBorder(new EmptyBorder(0, 8, 0, 8));
-            }
-            return c;
+            return label;
         }
     }
 }
