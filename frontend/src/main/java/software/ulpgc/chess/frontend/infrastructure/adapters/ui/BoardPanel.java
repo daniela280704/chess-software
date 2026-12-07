@@ -164,14 +164,6 @@ public class BoardPanel extends JPanel {
             }
         }
 
-        if (replayBanner) {
-            g2.setColor(new Color(30, 88, 170, 225));
-            g2.fillRoundRect(offsetX + 10, offsetY + 10, 155, 26, 8, 8);
-            g2.setColor(Color.WHITE);
-            g2.setFont(new Font("SansSerif", Font.BOLD, 12));
-            g2.drawString("MODO REPLAY", offsetX + 28, offsetY + 27);
-        }
-
         g2.dispose();
     }
 

@@ -31,6 +31,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private final JLabel headerRoomLabel;
     private final JLabel headerTurnLabel;
     private final JLabel statusBarLabel;
+    private final JLabel replayBadgeLabel;
     private final JButton resignBtn;
 
     public ChessFrame(ChessClientController controller, String serverUrl) {
@@ -102,9 +103,18 @@ public class ChessFrame extends JFrame implements ClientObserver {
         resignBtn = toolbarButton("Rendirse", new Color(186, 62, 62));
         resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
 
+        replayBadgeLabel = new JLabel("  MODO REPLAY ACTIVO  ");
+        replayBadgeLabel.setOpaque(true);
+        replayBadgeLabel.setBackground(new Color(44, 114, 210));
+        replayBadgeLabel.setForeground(Color.WHITE);
+        replayBadgeLabel.setFont(new Font("SansSerif", Font.BOLD, 12));
+        replayBadgeLabel.setBorder(new EmptyBorder(5, 10, 5, 10));
+        replayBadgeLabel.setVisible(false);
+
         gameToolbar.add(backLobbyBtn);
         gameToolbar.add(syncBtn);
         gameToolbar.add(resignBtn);
+        gameToolbar.add(replayBadgeLabel);
 
         JPanel boardContainer = new JPanel(new BorderLayout(0, 8));
         boardContainer.setOpaque(false);
@@ -208,6 +218,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     @Override
     public void onReplayUpdated(HistoryView history, int currentStepIndex, boolean active) {
         runOnEdt(() -> {
+            replayBadgeLabel.setVisible(active);
             historyReplayPanel.updateReplay(history, currentStepIndex, active);
             RoomView room = controller.activeRoom();
             boolean flipped = room != null && room.isBlack(controller.username());
