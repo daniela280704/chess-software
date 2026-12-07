@@ -394,7 +394,7 @@ Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real 
 
 ## 15. Verificación realizada
 
-La verificación combina **13 pruebas automatizadas JUnit 5** en los tres módulos y ejecución real end-to-end:
+La verificación combina **14 pruebas automatizadas JUnit 5** en los tres módulos y ejecución real end-to-end:
 
 | Módulo | Clase de test | Qué verifica |
 | :--- | :--- | :--- |
@@ -403,13 +403,13 @@ La verificación combina **13 pruebas automatizadas JUnit 5** en los tres módul
 | `chess-core` | `MaterialEvaluatorTest` | Puntuación inicial (39 vs 39), balance tras captura (+1) y listado de piezas capturadas. |
 | `backend` | `RoomUseCasesTest` | Ciclo completo (crear sala, unir por código, sala llena `RoomFullException`, modo espectador, movimientos, histórico, chat, errores `RoomNotFoundException`/`InvalidMoveException` y rendición) **sustituyendo los adaptadores reales por dobles de prueba (`InMemoryRoomRepository` y `RecordingEventPublisher`)**. |
 | `backend` | `PersistenceRestartTest` | **Reinicio real de persistencia:** guarda salas, movimientos y chat en `SqliteRoomRepository` y `FileRoomRepository`, instancia un repositorio nuevo desde cero y verifica que todos los datos se conservan intactos. |
-| `backend` | `JavalinIntegrationTest` | Prueba HTTP real contra Javalin arrancado en puerto efímero: `/api/health`, creación (`201`), unión por código (`200`), jugada legal (`200`), jugada ilegal (`400 INVALID_MOVE`), sala inexistente (`404 ROOM_NOT_FOUND`) e histórico (`200`). |
+| `backend` | `JavalinIntegrationTest` | Prueba HTTP y WebSocket real contra Javalin arrancado en puerto efímero: `/api/health`, creación (`201`), unión por código (`200`), jugada legal (`200`), difusión `MOVE_PLAYED` en tiempo real por WebSocket al rival, jugada ilegal (`400 INVALID_MOVE`), sala inexistente (`404 ROOM_NOT_FOUND`) e histórico (`200`). |
 | `frontend` | `ChessClientControllerTest` | **Sustitución del adaptador de red del frontend por un doble de prueba (`FakeChessServicePort`)** sin modificar `ChessClientController`: dos controladores juegan una partida, validan rechazo de jugada ilegal y recorren el Modo Replay paso a paso. |
 
 **Resultado reproducible ejecutando `mvn clean test`:**
 ```text
 Chess Core - Dominio y Reglas ...................... SUCCESS (Tests run: 7, Failures: 0)
-Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 5, Failures: 0)
+Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 6, Failures: 0)
 Chess Frontend - UI Swing Hexagonal Ligera ......... SUCCESS (Tests run: 1, Failures: 0)
-BUILD SUCCESS (13/13 pruebas superadas)
+BUILD SUCCESS (14/14 pruebas superadas)
 ```
