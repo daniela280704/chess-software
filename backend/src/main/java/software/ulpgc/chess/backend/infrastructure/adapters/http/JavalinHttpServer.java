@@ -86,6 +86,26 @@ public class JavalinHttpServer {
     }
 
     private void registerRoutes(Javalin javalin) {
+        javalin.get("/", ctx -> execute(ctx, input ->
+                Operation.Output.json(200, gson.toJson(Map.of(
+                        "service", "chess-backend",
+                        "status", "UP",
+                        "note", "Este es el backend REST/WebSocket. Usa el cliente Swing (FrontendMain) o consulta los endpoints /api/*",
+                        "endpoints", List.of(
+                                "GET /api/health",
+                                "GET /api/rooms",
+                                "POST /api/rooms",
+                                "GET /api/rooms/{id}",
+                                "POST /api/rooms/{id}/join",
+                                "POST /api/rooms/join-by-code",
+                                "POST /api/rooms/{id}/moves",
+                                "GET /api/rooms/{id}/history",
+                                "POST /api/rooms/{id}/resign",
+                                "POST /api/rooms/{id}/chat",
+                                "WS /ws/rooms/{id}"
+                        )
+                )))));
+
         javalin.get("/api/health", ctx -> execute(ctx, input ->
                 Operation.Output.json(200, gson.toJson(Map.of("status", "UP", "service", "chess-backend")))));
 
