@@ -67,8 +67,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
         JPanel row1 = new JPanel(new BorderLayout(8, 0));
         row1.setOpaque(false);
         JLabel brand = new JLabel("CHESS SOFTWARE");
-        brand.setForeground(UiTheme.ACCENT_EMERALD);
-        brand.setFont(new Font("SansSerif", Font.BOLD, 14));
+        brand.setForeground(UiTheme.ACCENT_BRAND);
+        brand.setFont(new Font("SansSerif", Font.BOLD, 15));
 
         JLabel serverBadge = new JLabel("Servidor: " + serverUrl);
         serverBadge.setForeground(UiTheme.TEXT_MUTED);
@@ -85,8 +85,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
         headerTurnBadge = new JLabel(" ");
         headerTurnBadge.setOpaque(true);
-        headerTurnBadge.setBackground(UiTheme.BG_CARD);
-        headerTurnBadge.setForeground(UiTheme.ACCENT_GOLD_TEXT);
+        headerTurnBadge.setBackground(UiTheme.BADGE_TURN_BG);
+        headerTurnBadge.setForeground(UiTheme.BADGE_TURN_FG);
         headerTurnBadge.setFont(new Font("SansSerif", Font.BOLD, 12));
         headerTurnBadge.setBorder(new EmptyBorder(3, 10, 3, 10));
         headerTurnBadge.setVisible(false);
@@ -267,10 +267,10 @@ public class ChessFrame extends JFrame implements ClientObserver {
             headerTurnBadge.setBackground(switch (room.status()) {
                 case "CHECK", "CHECKMATE" -> UiTheme.ACCENT_ROSE;
                 case "WAITING" -> UiTheme.ACCENT_SLATE;
-                default -> new Color(39, 54, 78);
+                default -> UiTheme.BADGE_TURN_BG;
             });
-            headerTurnBadge.setForeground("CHECK".equals(room.status()) || "CHECKMATE".equals(room.status())
-                    ? Color.WHITE : UiTheme.ACCENT_GOLD_TEXT);
+            headerTurnBadge.setForeground("CHECK".equals(room.status()) || "CHECKMATE".equals(room.status()) || "WAITING".equals(room.status())
+                    ? Color.WHITE : UiTheme.BADGE_TURN_FG);
             headerTurnBadge.setVisible(true);
 
             resignBtn.setEnabled(!room.isSpectator(controller.username())

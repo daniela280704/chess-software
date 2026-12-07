@@ -167,9 +167,9 @@ public class BoardPanel extends JPanel {
         double cx = sx + tile / 2.0;
         double s = tile / 100.0;
 
-        Color fill = piece.isWhite() ? new Color(254, 253, 248) : new Color(34, 38, 46);
-        Color stroke = piece.isWhite() ? new Color(34, 38, 46) : new Color(230, 234, 242);
-        Color detail = piece.isWhite() ? new Color(82, 88, 100) : new Color(186, 192, 206);
+        Color fill = piece.isWhite() ? new Color(255, 253, 248) : new Color(47, 37, 30);
+        Color stroke = piece.isWhite() ? new Color(58, 44, 32) : new Color(239, 230, 216);
+        Color detail = piece.isWhite() ? new Color(110, 92, 74) : new Color(198, 184, 166);
 
         // Sombra suave bajo la pieza
         g2.setColor(new Color(0, 0, 0, 48));

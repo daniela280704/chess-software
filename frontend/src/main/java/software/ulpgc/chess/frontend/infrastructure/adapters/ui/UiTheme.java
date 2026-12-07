@@ -6,42 +6,47 @@ import java.awt.*;
 
 /**
  * Paleta de colores unificada y utilidades de estilo/layout responsivo (DRY + SRP).
- * Tema: "Emerald & Midnight" (inspirado en plataformas modernas de ajedrez).
+ * Tema: "Marfil & Nogal" (Tema Claro Elegante con fondo crema suave y tablero de madera cálida).
  */
 public final class UiTheme {
 
-    // Fondos y superficies
-    public static final Color BG_CANVAS = new Color(22, 25, 34);        // #161922
-    public static final Color BG_HEADER = new Color(17, 20, 28);        // #11141C
-    public static final Color BG_CARD = new Color(32, 37, 51);          // #202533
-    public static final Color BG_SUBCARD = new Color(25, 29, 40);       // #191D28
-    public static final Color BG_INPUT = new Color(19, 23, 32);         // #131720
-    public static final Color BORDER_SUBTLE = new Color(51, 59, 82);    // #333B52
+    // Fondos y superficies claras cálidas
+    public static final Color BG_CANVAS = new Color(246, 242, 234);     // #F6F2EA Crema alabastro
+    public static final Color BG_HEADER = new Color(236, 228, 214);     // #ECE4D6 Pergamino suave
+    public static final Color BG_CARD = new Color(255, 253, 249);       // #FFFDF9 Marfil limpio
+    public static final Color BG_SUBCARD = new Color(250, 246, 238);    // #FAF6EE Crema claro
+    public static final Color BG_ALT_ROW = new Color(243, 236, 223);    // #F3ECDF Fila alterna suave
+    public static final Color BG_INPUT = new Color(255, 255, 255);      // #FFFFFF Blanco limpio
+    public static final Color BORDER_SUBTLE = new Color(216, 204, 184); // #D8CCB8 Arena cálida
 
-    // Tipografía
-    public static final Color TEXT_PRIMARY = new Color(241, 244, 250);  // #F1F4FA
-    public static final Color TEXT_SECONDARY = new Color(165, 176, 200);// #A5B0C8
-    public static final Color TEXT_MUTED = new Color(124, 136, 162);    // #7C88A2
+    // Tipografía cálida de alto contraste
+    public static final Color TEXT_PRIMARY = new Color(43, 36, 29);     // #2B241D Expreso oscuro
+    public static final Color TEXT_SECONDARY = new Color(107, 91, 75);  // #6B5B4B Nogal medio
+    public static final Color TEXT_MUTED = new Color(138, 122, 106);    // #8A7A6A Piedra cálida
 
-    // Acentos semánticos
-    public static final Color ACCENT_EMERALD = new Color(47, 158, 102); // #2F9E66
-    public static final Color ACCENT_INDIGO = new Color(91, 124, 250);  // #5B7CFA
-    public static final Color ACCENT_VIOLET = new Color(126, 107, 196); // #7E6BC4
-    public static final Color ACCENT_AMBER = new Color(217, 138, 43);   // #D98A2B
-    public static final Color ACCENT_ROSE = new Color(201, 74, 90);     // #C94A5A
-    public static final Color ACCENT_SLATE = new Color(66, 76, 100);    // #424C64
-    public static final Color ACCENT_GOLD_TEXT = new Color(248, 208, 108);
-    public static final Color STATUS_OK = new Color(118, 224, 168);
-    public static final Color STATUS_ERR = new Color(255, 134, 146);
+    // Acentos elegantes y armónicos sobre fondo crema
+    public static final Color ACCENT_EMERALD = new Color(61, 122, 90);  // #3D7A5A Verde bosque
+    public static final Color ACCENT_INDIGO = new Color(59, 103, 140);  // #3B678C Azul pizarra clásico
+    public static final Color ACCENT_VIOLET = new Color(123, 92, 135);  // #7B5C87 Ciruela suave
+    public static final Color ACCENT_AMBER = new Color(196, 131, 41);   // #C48329 Ámbar miel
+    public static final Color ACCENT_ROSE = new Color(181, 75, 85);     // #B54B55 Burdeos suave
+    public static final Color ACCENT_SLATE = new Color(118, 104, 90);   // #76685A Topo cálido
+    public static final Color ACCENT_BRAND = new Color(122, 74, 36);    // #7A4A24 Caoba marca
+    public static final Color ACCENT_CODE_TEXT = new Color(154, 91, 26);// #9A5B1A Bronce legible
+    public static final Color BADGE_TURN_BG = new Color(243, 226, 186); // #F3E2BA Oro suave
+    public static final Color BADGE_TURN_FG = new Color(90, 59, 18);    // #5A3B12 Nogal texto
+    public static final Color TABLE_SELECT_BG = new Color(224, 206, 178);
+    public static final Color STATUS_OK = new Color(37, 107, 69);       // #256B45 Verde lectura
+    public static final Color STATUS_ERR = new Color(179, 58, 68);      // #B33A44 Carmesí lectura
 
-    // Tablero clásico torneo (Marfil + Verde Salvia)
-    public static final Color BOARD_LIGHT = new Color(238, 238, 210);       // #EEEED2
-    public static final Color BOARD_DARK = new Color(118, 150, 86);         // #769656
-    public static final Color BOARD_LAST_LIGHT = new Color(246, 246, 118);  // #F6F676
-    public static final Color BOARD_LAST_DARK = new Color(186, 202, 68);    // #BACA44
-    public static final Color BOARD_SELECTED = new Color(244, 216, 86);     // #F4D856
-    public static final Color BOARD_FRAME = new Color(43, 50, 68);          // #2B3244
-    public static final Color BOARD_FRAME_REPLAY = new Color(91, 124, 250); // #5B7CFA
+    // Tablero clásico de madera cálida (Arce crema + Nogal miel)
+    public static final Color BOARD_LIGHT = new Color(243, 227, 199);       // #F3E3C7 Arce crema
+    public static final Color BOARD_DARK = new Color(184, 132, 86);         // #B88456 Nogal cálido
+    public static final Color BOARD_LAST_LIGHT = new Color(239, 217, 126);  // #EFD97E Arena dorada
+    public static final Color BOARD_LAST_DARK = new Color(207, 168, 70);    // #CFA846 Ocre suave
+    public static final Color BOARD_SELECTED = new Color(230, 194, 76);     // #E6C24C Dorado selección
+    public static final Color BOARD_FRAME = new Color(92, 64, 40);          // #5C4028 Marco nogal oscuro
+    public static final Color BOARD_FRAME_REPLAY = new Color(59, 103, 140); // #3B678C Marco replay
 
     private UiTheme() {
     }
@@ -56,11 +61,13 @@ public final class UiTheme {
         UIManager.put("TabbedPane.selected", BG_CARD);
         UIManager.put("TabbedPane.selectedForeground", TEXT_PRIMARY);
         UIManager.put("TabbedPane.contentAreaColor", BG_CANVAS);
-        UIManager.put("TabbedPane.focus", ACCENT_EMERALD);
+        UIManager.put("TabbedPane.focus", ACCENT_BRAND);
         UIManager.put("TabbedPane.borderHightlightColor", BORDER_SUBTLE);
-        UIManager.put("TabbedPane.darkShadow", BG_HEADER);
+        UIManager.put("TabbedPane.darkShadow", BORDER_SUBTLE);
         UIManager.put("SplitPane.background", BG_CANVAS);
         UIManager.put("SplitPaneDivider.border", BorderFactory.createEmptyBorder());
+        UIManager.put("OptionPane.background", BG_CARD);
+        UIManager.put("Panel.background", BG_CANVAS);
     }
 
     public static JPanel createCard(String title) {
@@ -83,7 +90,7 @@ public final class UiTheme {
         JTextField tf = new JTextField(initialText);
         tf.setBackground(BG_INPUT);
         tf.setForeground(TEXT_PRIMARY);
-        tf.setCaretColor(Color.WHITE);
+        tf.setCaretColor(TEXT_PRIMARY);
         tf.setFont(new Font("SansSerif", Font.PLAIN, 13));
         tf.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER_SUBTLE),

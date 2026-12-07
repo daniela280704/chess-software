@@ -101,12 +101,12 @@ public class LobbyPanel extends JPanel {
         roomsTable.setBackground(UiTheme.BG_SUBCARD);
         roomsTable.setForeground(UiTheme.TEXT_PRIMARY);
         roomsTable.setGridColor(UiTheme.BORDER_SUBTLE);
-        roomsTable.setSelectionBackground(new Color(62, 92, 178));
-        roomsTable.setSelectionForeground(Color.WHITE);
+        roomsTable.setSelectionBackground(UiTheme.TABLE_SELECT_BG);
+        roomsTable.setSelectionForeground(UiTheme.TEXT_PRIMARY);
         roomsTable.setFillsViewportHeight(true);
         roomsTable.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        roomsTable.getTableHeader().setBackground(UiTheme.BG_CARD);
-        roomsTable.getTableHeader().setForeground(UiTheme.TEXT_SECONDARY);
+        roomsTable.getTableHeader().setBackground(UiTheme.BG_HEADER);
+        roomsTable.getTableHeader().setForeground(UiTheme.TEXT_PRIMARY);
         roomsTable.getTableHeader().setFont(new Font("SansSerif", Font.BOLD, 12));
         roomsTable.setDefaultRenderer(Object.class, new AlternatingRowRenderer());
 
@@ -192,8 +192,11 @@ public class LobbyPanel extends JPanel {
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
             if (!isSelected) {
-                c.setBackground(row % 2 == 0 ? UiTheme.BG_SUBCARD : new Color(30, 35, 48));
-                c.setForeground(column == 0 ? UiTheme.ACCENT_GOLD_TEXT : UiTheme.TEXT_PRIMARY);
+                c.setBackground(row % 2 == 0 ? UiTheme.BG_CARD : UiTheme.BG_ALT_ROW);
+                c.setForeground(column == 0 ? UiTheme.ACCENT_CODE_TEXT : UiTheme.TEXT_PRIMARY);
+            } else {
+                c.setBackground(UiTheme.TABLE_SELECT_BG);
+                c.setForeground(UiTheme.TEXT_PRIMARY);
             }
             if (c instanceof JComponent jc) {
                 jc.setBorder(new EmptyBorder(0, 8, 0, 8));
