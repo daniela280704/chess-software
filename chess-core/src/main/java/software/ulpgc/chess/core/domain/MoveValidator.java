@@ -79,6 +79,17 @@ public class MoveValidator {
         return inCheck ? GameStatus.CHECK : GameStatus.IN_PROGRESS;
     }
 
+    public GameStatus evaluateGameStatus(software.ulpgc.chess.core.model.Game game) {
+        GameStatus base = evaluateStatus(game.currentPosition());
+        if (base == GameStatus.CHECKMATE || base == GameStatus.STALEMATE) {
+            return base;
+        }
+        if (DrawDetector.detectDrawReason(game).isPresent()) {
+            return GameStatus.DRAW;
+        }
+        return base;
+    }
+
     private static List<Square> allSquares() {
         return Arrays.stream(File.values())
                 .flatMap(file -> Arrays.stream(Rank.values()).map(rank -> Square.of(file, rank)))

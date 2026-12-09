@@ -42,8 +42,10 @@ public class ResignGameUseCase {
                 .map(Player::username)
                 .orElse(null);
 
+        room.game().clearDrawOffer();
         room.game().setStatus(GameStatus.RESIGNED);
         room.game().setWinner(winner);
+        room.game().setResultReason("Rendición de " + username.trim());
         room.touch();
 
         repository.save(room);

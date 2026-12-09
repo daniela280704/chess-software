@@ -11,9 +11,19 @@ import java.util.List;
  */
 public interface ChessServicePort {
 
+    AuthSessionView register(String username, String password);
+
+    AuthSessionView login(String username, String password);
+
+    void setAuthToken(String token);
+
     List<RoomView> listRooms();
 
-    RoomView createRoom(String roomName, String player);
+    default RoomView createRoom(String roomName, String player) {
+        return createRoom(roomName, player, null, null);
+    }
+
+    RoomView createRoom(String roomName, String player, Long initialTimeSeconds, Long incrementSeconds);
 
     RoomView joinRoom(String roomId, String player, boolean spectator);
 
@@ -26,6 +36,10 @@ public interface ChessServicePort {
     HistoryView getHistory(String roomId);
 
     RoomView resign(String roomId, String player);
+
+    RoomView offerDraw(String roomId, String player);
+
+    RoomView respondDraw(String roomId, String player, boolean accept);
 
     RoomView sendChat(String roomId, String sender, String content);
 }

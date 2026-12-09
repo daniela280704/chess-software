@@ -5,10 +5,12 @@ import software.ulpgc.chess.backend.architecture.exceptions.RoomNotFoundExceptio
 import software.ulpgc.chess.backend.architecture.exceptions.ValidationException;
 import software.ulpgc.chess.backend.architecture.ports.RoomEventPublisher;
 import software.ulpgc.chess.backend.architecture.ports.RoomRepository;
+import software.ulpgc.chess.core.domain.DrawDetector;
 import software.ulpgc.chess.core.domain.MoveValidator;
 import software.ulpgc.chess.core.domain.ValidationResult;
 import software.ulpgc.chess.core.model.GameStatus;
 import software.ulpgc.chess.core.model.Move;
+import software.ulpgc.chess.core.model.Player;
 import software.ulpgc.chess.core.model.Position;
 import software.ulpgc.chess.core.model.Room;
 import software.ulpgc.chess.core.model.board.Color;
@@ -72,15 +74,43 @@ public class MakeMoveUseCase {
             throw new InvalidMoveException(result.reason());
         }
 
+        Instant now = Instant.now();
+        if (room.game().consumeTurnTime(expectedColor, now)) {
+            String winner = room.playerOf(expectedColor.opposite())
+                    .map(Player::username)
+                    .orElse(null);
+            room.game().markTimedOut(expectedColor, winner, now);
+            room.touch();
+            repository.save(room);
+            publisher.publish("GAME_TIMEOUT", room);
+            throw new InvalidMoveException("Tu tiempo se ha agotado (caída de bandera)");
+        }
+
         Position nextPosition = current.apply(candidate);
         GameStatus nextStatus = validator.evaluateStatus(nextPosition);
         String notation = buildNotation(current, candidate, nextStatus);
-        Move recorded = new Move(from, to, promotion, username.trim(), notation, candidate.playedAt());
+        Move recorded = new Move(from, to, promotion, username.trim(), notation, now);
 
         room.game().appendMove(recorded);
-        room.game().setStatus(nextStatus);
+        room.game().clearDrawOffer();
+
         if (nextStatus == GameStatus.CHECKMATE) {
+            room.game().setStatus(GameStatus.CHECKMATE);
             room.game().setWinner(username.trim());
+            room.game().setResultReason("Jaque mate");
+        } else if (nextStatus == GameStatus.STALEMATE) {
+            room.game().setStatus(GameStatus.STALEMATE);
+            room.game().setWinner(null);
+            room.game().setResultReason("Tablas por ahogado");
+        } else {
+            Optional<String> drawReason = DrawDetector.detectDrawReason(room.game());
+            if (drawReason.isPresent()) {
+                room.game().setStatus(GameStatus.DRAW);
+                room.game().setWinner(null);
+                room.game().setResultReason(drawReason.get());
+            } else {
+                room.game().setStatus(nextStatus);
+            }
         }
         room.touch();
 

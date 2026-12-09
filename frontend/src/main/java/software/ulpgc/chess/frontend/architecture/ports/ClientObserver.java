@@ -20,4 +20,7 @@ public interface ClientObserver {
     void onSelectionChanged();
 
     void onStatusMessage(String message, boolean isError);
+
+    default void onAuthChanged(String username, boolean authenticated) {
+    }
 }

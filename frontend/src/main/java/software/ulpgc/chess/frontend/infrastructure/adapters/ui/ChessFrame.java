@@ -16,8 +16,8 @@ import java.util.List;
 
 /**
  * Ventana principal moderna y completamente responsiva.
- * Sustituye el JTabbedPane clásico por una barra de navegación tipo píldora (segmented control)
- * integrada en una cabecera limpia con insignias redondeadas y layout adaptable.
+ * Incluye reloj en tiempo real, selector interactivo de coronación (Dama/Torre/Alfil/Caballo),
+ * ofertas de tablas por acuerdo mutuo y navegación tipo píldora.
  */
 public class ChessFrame extends JFrame implements ClientObserver {
 
@@ -40,9 +40,17 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
     private final JLabel headerRoomLabel;
     private final UiTheme.PillBadge headerTurnBadge;
+    private final UiTheme.PillBadge whiteClockBadge;
+    private final UiTheme.PillBadge blackClockBadge;
     private final UiTheme.PillBadge replayBadge;
     private final JLabel statusBarLabel;
     private final UiTheme.ModernButton resignBtn;
+    private final UiTheme.ModernButton offerDrawBtn;
+    private final UiTheme.ModernButton acceptDrawBtn;
+    private final UiTheme.ModernButton declineDrawBtn;
+
+    private final Timer clockUiTimer;
+    private long lastRoomSyncEpochMs = System.currentTimeMillis();
 
     private String currentCard = CARD_LOBBY;
     private boolean verticalLayout = false;
@@ -51,11 +59,13 @@ public class ChessFrame extends JFrame implements ClientObserver {
         super("Chess Software — Sistema de Salas de Ajedrez (" + controller.username() + ")");
         this.controller = controller;
         this.controller.addObserver(this);
+        this.controller.setPromotionChooser(this::promptPromotionChoice);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
+                clockUiTimer.stop();
                 controller.shutdown();
             }
         });
@@ -86,7 +96,6 @@ public class ChessFrame extends JFrame implements ClientObserver {
         brand.setForeground(UiTheme.ACCENT_BRAND);
         brand.setFont(UiTheme.font(Font.BOLD, 16));
 
-        // Segmented Control moderno para alternar Lobby <-> Tablero
         UiTheme.RoundedPanel navSwitch = new UiTheme.RoundedPanel(12, UiTheme.BG_CANVAS, UiTheme.BORDER_SUBTLE, false);
         navSwitch.setLayout(new GridLayout(1, 2, 4, 0));
         navSwitch.setBorder(new EmptyBorder(3, 3, 3, 3));
@@ -112,7 +121,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         topRow.add(navWrap, BorderLayout.CENTER);
         topRow.add(serverLabel, BorderLayout.EAST);
 
-        // Fila 2: Contexto de sala activa + Insignia de turno
+        // Fila 2: Contexto de sala activa + Relojes + Insignia de turno
         JPanel infoRow = new JPanel(new BorderLayout(10, 0));
         infoRow.setOpaque(false);
 
@@ -120,11 +129,23 @@ public class ChessFrame extends JFrame implements ClientObserver {
         headerRoomLabel.setForeground(UiTheme.TEXT_SECONDARY);
         headerRoomLabel.setFont(UiTheme.font(Font.PLAIN, 12));
 
+        JPanel rightBadges = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        rightBadges.setOpaque(false);
+
+        whiteClockBadge = UiTheme.createBadge("Blancas 10:00", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        whiteClockBadge.setVisible(false);
+        blackClockBadge = UiTheme.createBadge("Negras 10:00", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        blackClockBadge.setVisible(false);
+
         headerTurnBadge = UiTheme.createBadge(" ", UiTheme.BADGE_TURN_BG, UiTheme.BADGE_TURN_FG);
         headerTurnBadge.setVisible(false);
 
+        rightBadges.add(whiteClockBadge);
+        rightBadges.add(blackClockBadge);
+        rightBadges.add(headerTurnBadge);
+
         infoRow.add(headerRoomLabel, BorderLayout.CENTER);
-        infoRow.add(headerTurnBadge, BorderLayout.EAST);
+        infoRow.add(rightBadges, BorderLayout.EAST);
 
         header.add(topRow, BorderLayout.NORTH);
         header.add(infoRow, BorderLayout.SOUTH);
@@ -156,6 +177,18 @@ public class ChessFrame extends JFrame implements ClientObserver {
         UiTheme.ModernButton syncBtn = UiTheme.createButton("Sincronizar", UiTheme.ACCENT_INDIGO);
         syncBtn.addActionListener(e -> controller.dispatch(controller::refreshActiveRoom));
 
+        offerDrawBtn = UiTheme.createSoftButton("Ofrecer tablas", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
+        offerDrawBtn.setEnabled(false);
+        offerDrawBtn.addActionListener(e -> controller.dispatch(controller::offerDraw));
+
+        acceptDrawBtn = UiTheme.createButton("Aceptar tablas", UiTheme.ACCENT_EMERALD);
+        acceptDrawBtn.setVisible(false);
+        acceptDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(true)));
+
+        declineDrawBtn = UiTheme.createSoftButton("Rechazar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        declineDrawBtn.setVisible(false);
+        declineDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(false)));
+
         resignBtn = UiTheme.createButton("Rendirse", UiTheme.ACCENT_ROSE);
         resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
 
@@ -164,6 +197,9 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
         gameToolbar.add(backLobbyBtn);
         gameToolbar.add(syncBtn);
+        gameToolbar.add(offerDrawBtn);
+        gameToolbar.add(acceptDrawBtn);
+        gameToolbar.add(declineDrawBtn);
         gameToolbar.add(resignBtn);
         gameToolbar.add(replayBadge);
 
@@ -213,7 +249,31 @@ public class ChessFrame extends JFrame implements ClientObserver {
         ));
         add(statusBarLabel, BorderLayout.SOUTH);
 
+        clockUiTimer = new Timer(250, e -> refreshClockBadges());
+        clockUiTimer.start();
+
         showCard(CARD_LOBBY);
+    }
+
+    private String promptPromotionChoice(software.ulpgc.chess.core.model.board.Color color) {
+        String[] labels = color == software.ulpgc.chess.core.model.board.Color.White
+                ? new String[]{"♕ Dama", "♖ Torre", "♗ Alfil", "♘ Caballo"}
+                : new String[]{"♛ Dama", "♜ Torre", "♝ Alfil", "♞ Caballo"};
+        String[] codes = {"Q", "R", "B", "N"};
+        int choice = JOptionPane.showOptionDialog(
+                this,
+                "Elige la pieza para coronar tu peón:",
+                "Coronación de peón",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                labels,
+                labels[0]
+        );
+        if (choice < 0 || choice >= codes.length) {
+            return null;
+        }
+        return codes[choice];
     }
 
     private void showCard(String card) {
@@ -260,19 +320,35 @@ public class ChessFrame extends JFrame implements ClientObserver {
     }
 
     @Override
+    public void onAuthChanged(String username, boolean authenticated) {
+        runOnEdt(() -> {
+            lobbyPanel.updateAuthState(username, authenticated);
+            RoomView room = controller.activeRoom();
+            setTitle("Chess Software — " + username
+                    + (room != null ? " | Sala " + room.code() + " (" + room.name() + ")" : ""));
+        });
+    }
+
+    @Override
     public void onRoomsUpdated(List<RoomView> rooms) {
         runOnEdt(() -> lobbyPanel.updateRooms(rooms));
     }
 
     @Override
     public void onActiveRoomUpdated(RoomView room) {
+        this.lastRoomSyncEpochMs = System.currentTimeMillis();
         runOnEdt(() -> {
             setTitle("Chess Software — " + controller.username()
                     + (room != null ? " | Sala " + room.code() + " (" + room.name() + ")" : ""));
             if (room == null) {
                 headerRoomLabel.setText("Sin sala activa — Crea una sala nueva o únete por código");
                 headerTurnBadge.setVisible(false);
+                whiteClockBadge.setVisible(false);
+                blackClockBadge.setVisible(false);
                 resignBtn.setEnabled(false);
+                offerDrawBtn.setEnabled(false);
+                acceptDrawBtn.setVisible(false);
+                declineDrawBtn.setVisible(false);
                 historyReplayPanel.updateLiveRoom(null);
                 chatPanel.updateMessages(List.of());
                 boardPanel.updateState(controller.displayedBoard(), null, List.of(), null, false, false);
@@ -294,22 +370,41 @@ public class ChessFrame extends JFrame implements ClientObserver {
                 case "CHECK" -> "JAQUE • Turno: " + translateTurn(room.turn());
                 case "CHECKMATE" -> "JAQUE MATE • Gana " + room.winner();
                 case "STALEMATE" -> "TABLAS (Ahogado)";
+                case "DRAW" -> room.resultReason() != null ? room.resultReason() : "TABLAS";
                 case "RESIGNED" -> "RENDICIÓN • Gana " + room.winner();
+                case "TIMEOUT" -> "TIEMPO AGOTADO • Gana " + room.winner();
+                case "ABANDONED" -> "ABANDONO • Gana " + room.winner();
                 default -> "Turno: " + translateTurn(room.turn());
             };
             headerTurnBadge.setText(statusText);
             Color badgeBg = switch (room.status()) {
-                case "CHECK", "CHECKMATE" -> UiTheme.ACCENT_ROSE;
-                case "WAITING" -> UiTheme.ACCENT_SLATE;
+                case "CHECK", "CHECKMATE", "TIMEOUT", "ABANDONED" -> UiTheme.ACCENT_ROSE;
+                case "WAITING", "STALEMATE", "DRAW" -> UiTheme.ACCENT_SLATE;
                 default -> UiTheme.BADGE_TURN_BG;
             };
-            Color badgeFg = ("CHECK".equals(room.status()) || "CHECKMATE".equals(room.status()) || "WAITING".equals(room.status()))
+            Color badgeFg = ("CHECK".equals(room.status())
+                    || "CHECKMATE".equals(room.status())
+                    || "TIMEOUT".equals(room.status())
+                    || "ABANDONED".equals(room.status())
+                    || "WAITING".equals(room.status())
+                    || "STALEMATE".equals(room.status())
+                    || "DRAW".equals(room.status()))
                     ? Color.WHITE : UiTheme.BADGE_TURN_FG;
             headerTurnBadge.setPillStyle(badgeBg, badgeFg);
             headerTurnBadge.setVisible(true);
 
-            resignBtn.setEnabled(!room.isSpectator(controller.username())
-                    && ("IN_PROGRESS".equals(room.status()) || "CHECK".equals(room.status())));
+            boolean isActivePlayer = !room.isSpectator(controller.username()) && room.isActiveGame();
+            resignBtn.setEnabled(isActivePlayer);
+
+            boolean pendingForMe = isActivePlayer && room.hasPendingDrawOfferFor(controller.username());
+            boolean offeredByMe = isActivePlayer && room.hasDrawOfferedBy(controller.username());
+            acceptDrawBtn.setVisible(pendingForMe);
+            declineDrawBtn.setVisible(pendingForMe);
+            offerDrawBtn.setVisible(!pendingForMe);
+            offerDrawBtn.setEnabled(isActivePlayer && !offeredByMe);
+            offerDrawBtn.setText(offeredByMe ? "Tablas ofrecidas..." : "Ofrecer tablas");
+
+            refreshClockBadges();
 
             boolean flipped = room.isBlack(controller.username());
             boardPanel.updateState(
@@ -329,6 +424,42 @@ public class ChessFrame extends JFrame implements ClientObserver {
                 showCard(CARD_GAME);
             }
         });
+    }
+
+    private void refreshClockBadges() {
+        RoomView room = controller.activeRoom();
+        if (room == null || !room.hasClock()) {
+            whiteClockBadge.setVisible(false);
+            blackClockBadge.setVisible(false);
+            return;
+        }
+        long elapsed = room.isActiveGame() ? Math.max(0L, System.currentTimeMillis() - lastRoomSyncEpochMs) : 0L;
+        boolean whiteRunning = room.isActiveGame() && "White".equalsIgnoreCase(room.turn());
+        boolean blackRunning = room.isActiveGame() && "Black".equalsIgnoreCase(room.turn());
+
+        long wMs = Math.max(0L, room.whiteTimeMillis() - (whiteRunning ? elapsed : 0L));
+        long bMs = Math.max(0L, room.blackTimeMillis() - (blackRunning ? elapsed : 0L));
+
+        whiteClockBadge.setText("Blancas " + formatClock(wMs));
+        blackClockBadge.setText("Negras " + formatClock(bMs));
+
+        whiteClockBadge.setPillStyle(
+                wMs <= 30_000 && whiteRunning ? UiTheme.ACCENT_ROSE : (whiteRunning ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD),
+                (whiteRunning || (wMs <= 30_000 && whiteRunning)) ? Color.WHITE : UiTheme.TEXT_PRIMARY
+        );
+        blackClockBadge.setPillStyle(
+                bMs <= 30_000 && blackRunning ? UiTheme.ACCENT_ROSE : (blackRunning ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD),
+                (blackRunning || (bMs <= 30_000 && blackRunning)) ? Color.WHITE : UiTheme.TEXT_PRIMARY
+        );
+        whiteClockBadge.setVisible(true);
+        blackClockBadge.setVisible(true);
+    }
+
+    private static String formatClock(long millis) {
+        long totalSec = Math.max(0L, (millis + 999L) / 1000L);
+        long mins = totalSec / 60L;
+        long secs = totalSec % 60L;
+        return String.format("%02d:%02d", mins, secs);
     }
 
     @Override

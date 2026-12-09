@@ -7,9 +7,20 @@ public enum GameStatus {
     CHECKMATE,
     STALEMATE,
     RESIGNED,
-    DRAW;
+    DRAW,
+    TIMEOUT,
+    ABANDONED;
 
     public boolean isFinished() {
-        return this == CHECKMATE || this == STALEMATE || this == RESIGNED || this == DRAW;
+        return this == CHECKMATE
+                || this == STALEMATE
+                || this == RESIGNED
+                || this == DRAW
+                || this == TIMEOUT
+                || this == ABANDONED;
+    }
+
+    public boolean isActive() {
+        return this == IN_PROGRESS || this == CHECK;
     }
 }

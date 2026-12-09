@@ -69,4 +69,37 @@ class PersistenceRestartTest {
         assertEquals(1, reloaded.game().moves().size());
         assertEquals("d2-d4", reloaded.game().moves().get(0).notation());
     }
+
+    @Test
+    void usersClocksAndDrawOffersPersistAcrossRestarts() {
+        Path dbFile = tempDir.resolve("users-and-clocks.db");
+        Path usersJson = tempDir.resolve("users.json");
+
+        var hasher = new software.ulpgc.chess.backend.infrastructure.adapters.security.Pbkdf2PasswordHasher();
+        var tokens = new software.ulpgc.chess.backend.infrastructure.adapters.security.InMemoryTokenService();
+
+        var sqliteUsers1 = new software.ulpgc.chess.backend.infrastructure.adapters.persistence.SqliteUserRepository(dbFile);
+        new software.ulpgc.chess.backend.architecture.usecases.RegisterUserUseCase(sqliteUsers1, hasher, tokens)
+                .execute("Daniela", "pass1234");
+        var sqliteUsers2 = new software.ulpgc.chess.backend.infrastructure.adapters.persistence.SqliteUserRepository(dbFile);
+        assertTrue(sqliteUsers2.findByUsername("Daniela").isPresent());
+
+        var fileUsers1 = new software.ulpgc.chess.backend.infrastructure.adapters.persistence.FileUserRepository(usersJson);
+        new software.ulpgc.chess.backend.architecture.usecases.RegisterUserUseCase(fileUsers1, hasher, tokens)
+                .execute("Carlos", "pass5678");
+        var fileUsers2 = new software.ulpgc.chess.backend.infrastructure.adapters.persistence.FileUserRepository(usersJson);
+        assertTrue(fileUsers2.findByUsername("Carlos").isPresent());
+
+        RecordingEventPublisher publisher = new RecordingEventPublisher();
+        RoomRepository repo1 = new SqliteRoomRepository(dbFile);
+        Room room = new CreateRoomUseCase(repo1, publisher).execute("Blitz 3+2", "Daniela", 180L, 2L);
+        new JoinRoomUseCase(repo1, publisher).execute(room.code(), "Carlos", false);
+        new software.ulpgc.chess.backend.architecture.usecases.DrawOfferUseCase(repo1, publisher).offer(room.id(), "Daniela");
+
+        RoomRepository repo2 = new SqliteRoomRepository(dbFile);
+        Room reloaded = repo2.findById(room.id()).orElseThrow();
+        assertEquals(180L, reloaded.game().initialTimeSeconds());
+        assertEquals(2L, reloaded.game().incrementSeconds());
+        assertEquals("Daniela", reloaded.game().drawOfferedBy());
+    }
 }

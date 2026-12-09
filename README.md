@@ -62,6 +62,8 @@ Opciones de configuración por argumentos CLI o variables de entorno (sin rutas 
 | `--port=8080` | `CHESS_PORT` | `8080` | Puerto HTTP y WebSocket del backend |
 | `--storage=sqlite` | `CHESS_STORAGE` | `sqlite` | Adaptador de persistencia: `sqlite` o `file` (JSON en disco) |
 | `--data-dir=data` | `CHESS_DATA_DIR` | `data` | Carpeta relativa donde se guarda `chess.db` o `rooms/*.json` |
+| `--disconnect-timeout=60` | `CHESS_DISCONNECT_TIMEOUT` | `60` | Segundos de gracia tras desconexión antes de victoria automática por abandono |
+| `--auth-required=false` | `CHESS_AUTH_REQUIRED` | `false` | Si es `true`, exige sesión autenticada (Bearer token) a todos los usuarios |
 
 Ejemplo arrancando en puerto `9090` con persistencia en ficheros JSON:
 
@@ -108,7 +110,7 @@ chess-software/
 │       │   ├── Position.java         # Board + State + transición inmutable apply(Move)
 │       │   ├── Move.java             # Movimiento con notación, promoción y timestamp
 │       │   ├── Game.java             # Iterable<Position> (Patrón Iterator con clase interna)
-│       │   ├── GameStatus.java       # WAITING, IN_PROGRESS, CHECK, CHECKMATE, STALEMATE, RESIGNED, DRAW
+│       │   ├── GameStatus.java       # WAITING, IN_PROGRESS, CHECK, CHECKMATE, STALEMATE, RESIGNED, DRAW, TIMEOUT, ABANDONED
 │       │   ├── Player.java           # Modelo de usuario
 │       │   ├── ChatMessage.java      # Mensaje de chat de sala
 │       │   └── Room.java             # Agregado de sala (código, jugadores, espectadores, partida, chat)
@@ -117,28 +119,31 @@ chess-software/
 │           ├── ValidationResult.java # Resultado tipado de validación (válido / motivo de rechazo)
 │           ├── MoveValidator.java    # Cadena composable de reglas (Factory Method standard())
 │           ├── CheckDetector.java    # Detección de ataques y jaque con Streams
+│           ├── DrawDetector.java     # Tablas FIDE: insuficiencia de material, triple repetición y 50 movimientos
 │           ├── MaterialEvaluator.java# Evaluador de balance material y capturas (aportación propia)
 │           └── rules/                # TurnRule, TargetSquareRule, PieceMovementRule, PathClearRule, KingSafetyRule
 ├── backend/                          # Aplicación servidor con Arquitectura Hexagonal
 │   └── src/main/java/software/ulpgc/chess/backend/
 │       ├── architecture/
 │       │   ├── Operation.java        # Abstracción genérica Input/Output (Adapter HTTP)
-│       │   ├── exceptions/           # DomainException, RoomNotFoundException, InvalidMoveException, RoomFullException, ValidationException
-│       │   ├── ports/                # RoomRepository, GameStore, RoomSerializer, RoomEventPublisher
-│       │   └── usecases/             # CreateRoom, ListRooms, GetRoom, JoinRoom, MakeMove, GetGameHistory, ResignGame, SendChatMessage
+│       │   ├── model/UserAccount.java# Modelo de cuenta registrada (hash PBKDF2 + salt)
+│       │   ├── exceptions/           # DomainException, UnauthorizedException, UserAlreadyExistsException, RoomNotFoundException, InvalidMoveException, RoomFullException, ValidationException
+│       │   ├── ports/                # RoomRepository, UserRepository, GameStore, RoomSerializer, RoomEventPublisher, PasswordHasher, TokenService
+│       │   └── usecases/             # RegisterUser, LoginUser, CreateRoom, ListRooms, GetRoom, JoinRoom, MakeMove, GetGameHistory, ResignGame, DrawOffer, CheckGameClock, AbandonGame, SendChatMessage
 │       └── infrastructure/
 │           ├── config/BackendConfig.java
 │           ├── BackendMain.java      # Composition Root (Inyección de Dependencias)
 │           └── adapters/
 │               ├── http/             # JavalinHttpServer, JavalinContextInput, dto/ApiDtos
-│               ├── ws/               # WebSocketRoomEventPublisher (Observer)
+│               ├── ws/               # WebSocketRoomEventPublisher (Observer + timer de abandono)
+│               ├── security/         # Pbkdf2PasswordHasher, InMemoryTokenService
 │               ├── serialization/    # GsonRoomSerializer
-│               └── persistence/      # SqliteRoomRepository, FileRoomRepository, FileGameStore, LoggingRoomRepositoryDecorator
+│               └── persistence/      # SqliteRoomRepository, SqliteUserRepository, FileRoomRepository, FileUserRepository, FileGameStore, LoggingRoomRepositoryDecorator
 └── frontend/                         # Cliente Swing con Arquitectura Hexagonal Ligera
     └── src/main/java/software/ulpgc/chess/frontend/
         ├── architecture/
         │   ├── model/FrontendModels.java
-        │   ├── ports/                # ChessServicePort, RealtimeEventsPort, ClientObserver
+        │   ├── ports/                # ChessServicePort, RealtimeEventsPort, ClientObserver, PromotionChooser
         │   ├── commands/UiCommand.java
         │   └── usecases/ChessClientController.java
         └── infrastructure/
@@ -270,15 +275,20 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/` | — | `200 OK` Índice JSON informativo del servicio y rutas REST/WS | — |
 | `GET` | `/api/health` | — | `200 OK` `{"status":"UP","service":"chess-backend"}` | — |
+| `POST` | `/api/auth/register` | `{"username":"Elena","password":"..."}` | `201 Created` `{"username","token"}` | `400`, `409 USER_ALREADY_EXISTS` |
+| `POST` | `/api/auth/login` | `{"username":"Elena","password":"..."}` | `200 OK` `{"username","token"}` | `400`, `401 UNAUTHORIZED` |
+| `GET` | `/api/auth/me` | Header `Authorization: Bearer <token>` | `200 OK` `{"username":"Elena"}` | `401 UNAUTHORIZED` |
 | `GET` | `/api/rooms` | — | `200 OK` `[RoomDto, ...]` | — |
-| `POST` | `/api/rooms` | `{"name":"Copa ULPGC","player":"Elena"}` | `201 Created` `RoomDto` | `400 VALIDATION_ERROR` |
+| `POST` | `/api/rooms` | `{"name":"Copa ULPGC","player":"Elena","initialTimeSeconds":600,"incrementSeconds":0}` | `201 Created` `RoomDto` | `400 VALIDATION_ERROR`, `401` |
 | `GET` | `/api/rooms/{id}` | — | `200 OK` `RoomDto` (acepta UUID o código) | `404 ROOM_NOT_FOUND` |
-| `POST` | `/api/rooms/{id}/join` | `{"player":"Marcos","spectator":false}` | `200 OK` `RoomDto` | `400`, `404`, `409 ROOM_FULL` |
-| `POST` | `/api/rooms/join-by-code` | `{"code":"RFQ9KR","player":"Marcos","spectator":false}` | `200 OK` `RoomDto` | `400`, `404`, `409 ROOM_FULL` |
-| `POST` | `/api/rooms/{id}/moves` | `{"player":"Elena","from":"e2","to":"e4","promotion":null}` | `200 OK` `RoomDto` | `400 INVALID_MOVE`, `404` |
+| `POST` | `/api/rooms/{id}/join` | `{"player":"Marcos","spectator":false}` | `200 OK` `RoomDto` | `400`, `401`, `404`, `409 ROOM_FULL` |
+| `POST` | `/api/rooms/join-by-code` | `{"code":"RFQ9KR","player":"Marcos","spectator":false}` | `200 OK` `RoomDto` | `400`, `401`, `404`, `409 ROOM_FULL` |
+| `POST` | `/api/rooms/{id}/moves` | `{"player":"Elena","from":"e2","to":"e4","promotion":"Q"}` | `200 OK` `RoomDto` | `400 INVALID_MOVE`, `401`, `404` |
 | `GET` | `/api/rooms/{id}/history` | — | `200 OK` `HistoryDto` (pasos reconstruidos + material) | `404 ROOM_NOT_FOUND` |
-| `POST` | `/api/rooms/{id}/resign` | `{"player":"Marcos"}` | `200 OK` `RoomDto` | `400 INVALID_MOVE`, `404` |
-| `POST` | `/api/rooms/{id}/chat` | `{"sender":"Elena","content":"¡Buena jugada!"}` | `200 OK` `RoomDto` | `400 VALIDATION_ERROR`, `404` |
+| `POST` | `/api/rooms/{id}/resign` | `{"player":"Marcos"}` | `200 OK` `RoomDto` | `400 INVALID_MOVE`, `401`, `404` |
+| `POST` | `/api/rooms/{id}/draw/offer` | `{"player":"Elena"}` | `200 OK` `RoomDto` | `400 INVALID_MOVE`, `401`, `404` |
+| `POST` | `/api/rooms/{id}/draw/respond` | `{"player":"Marcos","accept":true}` | `200 OK` `RoomDto` | `400 INVALID_MOVE`, `401`, `404` |
+| `POST` | `/api/rooms/{id}/chat` | `{"sender":"Elena","content":"¡Buena jugada!"}` | `200 OK` `RoomDto` | `400 VALIDATION_ERROR`, `401`, `404` |
 
 **Ejemplo de respuesta de error estructurada (`400 Bad Request`):**
 ```json
@@ -310,15 +320,16 @@ flowchart LR
   }
 }
 ```
-Tipos de evento emitidos: `ROOM_CREATED`, `PLAYER_JOINED`, `SPECTATOR_JOINED`, `MOVE_PLAYED`, `GAME_RESIGNED`, `CHAT_MESSAGE`, `PLAYER_DISCONNECTED` y `PLAYER_RECONNECTED` (los eventos de presencia incluyen `player` y `message` para notificar inmediatamente al rival cuando el otro usuario cierra el cliente o vuelve a conectarse).
+Tipos de evento emitidos: `ROOM_CREATED`, `PLAYER_JOINED`, `SPECTATOR_JOINED`, `MOVE_PLAYED`, `GAME_RESIGNED`, `DRAW_OFFERED`, `DRAW_ACCEPTED`, `DRAW_DECLINED`, `GAME_TIMEOUT`, `GAME_ABANDONED`, `CHAT_MESSAGE`, `PLAYER_DISCONNECTED` y `PLAYER_RECONNECTED`.
 
 ---
 
 ## 9. Modelo de datos y persistencia
 
-El modelo de dominio se persiste en **SQLite** mediante 4 tablas normalizadas creadas automáticamente al arrancar (`SqliteRoomRepository`):
+El modelo de dominio se persiste en **SQLite** mediante 5 tablas normalizadas creadas automáticamente al arrancar (`SqliteRoomRepository` + `SqliteUserRepository`):
 
-- **`rooms`**: `id` (PK), `code` (UNIQUE, 6 chars), `name`, `white_player`, `black_player`, `status`, `winner`, `created_at`, `updated_at`.
+- **`users`**: `username` (PK), `password_hash` (PBKDF2WithHmacSHA256), `salt`, `created_at`.
+- **`rooms`**: `id` (PK), `code` (UNIQUE, 6 chars), `name`, `white_player`, `black_player`, `status`, `winner`, `result_reason`, `draw_offered_by`, `initial_time_sec`, `increment_sec`, `white_time_ms`, `black_time_ms`, `last_turn_at`, `created_at`, `updated_at`.
 - **`moves`**: `(room_id, ply)` (PK compuesta, FK a `rooms`), `from_sq`, `to_sq`, `promotion`, `player`, `notation`, `played_at`.
 - **`spectators`**: `(room_id, username)` (PK compuesta, FK a `rooms`).
 - **`chat_messages`**: `id` (PK), `room_id` (FK), `sender`, `content`, `sent_at`.
@@ -382,43 +393,44 @@ Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real 
 
 ## 14. Reglas implementadas y límites conocidos
 
-### Reglas de ajedrez validadas
-- **Validación autoritativa en backend** (`MoveValidator.standard()`):
-  - Control de turno y correspondencia usuario ↔ color (un espectador no puede mover).
-  - Geometría completa de todas las piezas (peón 1/2 casillas, captura diagonal, captura al paso *en passant*, coronación —por defecto a Dama si no se indica otra pieza—, caballo, alfil, torre, dama, rey y enroque corto/largo verificando derechos, camino libre y casillas no atacadas).
-  - Comprobación de trayectoria libre (`PathClearRule`).
-  - Seguridad del rey (`KingSafetyRule`): rechaza movimientos que dejan al propio rey en jaque o no resuelven un jaque activo.
-  - Detección automática de **Jaque (`CHECK`)**, **Jaque Mate (`CHECKMATE`)**, **Ahogado (`STALEMATE`)** y **Rendición (`RESIGNED`)**.
-- **Responsabilidad del frontend:** usa `MoveValidator` únicamente para resaltar visualmente las casillas destino legales al seleccionar una pieza; la decisión final y el registro corresponden siempre al backend.
+### Reglas de ajedrez validadas (reglamento completo FIDE + funciones online)
+- **Validación autoritativa en backend** (`MoveValidator.standard()` + `DrawDetector`):
+  - Control de turno, identidad autenticada y correspondencia usuario ↔ color (un espectador no puede mover).
+  - Geometría completa de todas las piezas (peón 1/2 casillas, captura diagonal, captura al paso *en passant*, coronación y **subcoronación a Dama, Torre, Alfil o Caballo** mediante diálogo interactivo en Swing, caballo, alfil, torre, dama, rey y enroque corto/largo verificando derechos, camino libre y casillas no atacadas).
+  - Comprobación de trayectoria libre (`PathClearRule`) y seguridad del rey (`KingSafetyRule`).
+  - Detección automática de **Jaque (`CHECK`)**, **Jaque Mate (`CHECKMATE`)**, **Ahogado (`STALEMATE`)**, **Tablas FIDE automáticas (`DRAW`)** por **triple repetición**, **regla de los 50 movimientos** e **insuficiencia de material**, **tablas por acuerdo mutuo** (ofertar/aceptar/rechazar), **Rendición (`RESIGNED`)**, **Caída de bandera por reloj (`TIMEOUT`)** y **Abandono tras desconexión prolongada (`ABANDONED`)**.
+- **Autenticación con cuenta y contraseña:** registro y login con hash `PBKDF2WithHmacSHA256` + salt aleatorio por usuario y tokens `Bearer` (las cuentas registradas están protegidas contra suplantación; además puede exigirse sesión a todos los usuarios con `--auth-required=true`).
+- **Responsabilidad del frontend:** usa `MoveValidator` únicamente para resaltar visualmente las casillas destino legales y solicita al usuario la pieza de coronación (`PromotionChooser`); la decisión final, el reloj y el registro corresponden siempre al backend.
 
 ### Límites conocidos (documentados explícitamente)
-- **Reglas no cubiertas:** no se detectan automáticamente tablas por triple repetición, regla de los 50 movimientos ni insuficiencia de material (se pueden cerrar partidas mediante rendición o añadir como nuevas reglas sin modificar el flujo actual).
-- **Autenticación ligera:** los usuarios se identifican por nombre de usuario en el cliente (adecuado al alcance local/académico; no incluye contraseñas ni tokens JWT).
+- **Tokens en memoria:** las cuentas se persisten en SQLite/JSON con hash PBKDF2, mientras que los tokens de sesión activos se mantienen en memoria (`InMemoryTokenService`); tras reiniciar el backend los usuarios registrados solo deben volver a iniciar sesión con su contraseña.
 - **Concurrencia:** los métodos de persistencia están sincronizados en instancia única de backend; no se plantea escalado horizontal multi-nodo.
-- **Reconexión WebSocket:** el servidor envía pings automáticos cada 10 segundos y el cliente reintenta reconectar automáticamente cada 2 segundos ante cortes inesperados; además, la interfaz informa del estado en la barra inferior y ofrece el botón *«Sincronizar»* por HTTP como respaldo inmediato.
+- **Reconexión WebSocket:** el servidor envía pings automáticos cada 10 segundos y el cliente reintenta reconectar automáticamente cada 2 segundos ante cortes inesperados; si un jugador activo no reconecta dentro del periodo de gracia (`--disconnect-timeout`, 60 s por defecto), el backend declara automáticamente la victoria del rival por abandono. Además, la interfaz ofrece el botón *«Sincronizar»* por HTTP como respaldo inmediato.
 
 ---
 
 ## 15. Verificación realizada
 
-La verificación combina **16 pruebas automatizadas JUnit 5** en los tres módulos y ejecución real end-to-end:
+La verificación combina **28 pruebas automatizadas JUnit 5** en los tres módulos y ejecución real end-to-end:
 
 | Módulo | Clase de test | Qué verifica |
 | :--- | :--- | :--- |
 | `chess-core` | `MoveValidatorTest` | Movimientos de apertura, rechazo de turno incorrecto, trayectorias bloqueadas, captura propia, Mate del Pastor (`CHECKMATE`), protección del rey en jaque y enroque corto. |
+| `chess-core` | `DrawDetectorTest` | Tablas FIDE automáticas (insuficiencia de material, triple repetición y regla de los 50 movimientos) y control de reloj con incremento y caída de bandera. |
 | `chess-core` | `GameIteratorTest` | Reconstrucción secuencial de posiciones mediante `Game implements Iterable<Position>`. |
 | `chess-core` | `MaterialEvaluatorTest` | Puntuación inicial (39 vs 39), balance tras captura (+1) y listado de piezas capturadas. |
 | `backend` | `RoomUseCasesTest` | Ciclo completo (crear sala, unir por código, sala llena `RoomFullException`, modo espectador, movimientos, histórico, chat, errores `RoomNotFoundException`/`InvalidMoveException` y rendición) **sustituyendo los adaptadores reales por dobles de prueba (`InMemoryRoomRepository` y `RecordingEventPublisher`)**. |
-| `backend` | `PersistenceRestartTest` | **Reinicio real de persistencia:** guarda salas, movimientos y chat en `SqliteRoomRepository` y `FileRoomRepository`, instancia un repositorio nuevo desde cero y verifica que todos los datos se conservan intactos. |
-| `backend` | `JavalinIntegrationTest` | Prueba HTTP y WebSocket real contra Javalin arrancado en puerto efímero: `/api/health`, creación (`201`), unión por código (`200`), jugada legal (`200`), difusión `MOVE_PLAYED` en tiempo real por WebSocket al rival, notificación `PLAYER_DISCONNECTED` y `PLAYER_RECONNECTED` al cerrar/reconectar un cliente, jugada ilegal (`400 INVALID_MOVE`), sala inexistente (`404 ROOM_NOT_FOUND`) e histórico (`200`). |
-| `frontend` | `ChessClientControllerTest` | **Sustitución del adaptador de red del frontend por dobles de prueba (`FakeChessServicePort` y `RealtimeEventsPort` stub)** sin modificar `ChessClientController`: dos controladores juegan una partida, validan rechazo de jugada ilegal, recorren el Modo Replay paso a paso y verifican las alertas en tiempo real ante desconexión/reconexión del rival. |
+| `backend` | `OnlineFeaturesTest` | Registro/login PBKDF2 + tokens Bearer, tablas por acuerdo (ofrecer/rechazar/aceptar), tablas automáticas por triple repetición, caída de bandera (`TIMEOUT`) y abandono prolongado (`ABANDONED`). |
+| `backend` | `PersistenceRestartTest` | **Reinicio real de persistencia:** guarda cuentas, salas, relojes, ofertas de tablas, movimientos y chat en SQLite y ficheros JSON, instancia repositorios nuevos desde cero y verifica que todo se conserva intacto. |
+| `backend` | `JavalinIntegrationTest` | Prueba HTTP y WebSocket real contra Javalin arrancado en puerto efímero: `/api/health`, registro/login/protección `401`, creación (`201`), unión por código (`200`), jugada legal (`200`), difusión `MOVE_PLAYED`, `PLAYER_DISCONNECTED`, `PLAYER_RECONNECTED`, `GAME_TIMEOUT`, `GAME_ABANDONED`, tablas por acuerdo, jugada ilegal (`400`), sala inexistente (`404`) e histórico (`200`). |
+| `frontend` | `ChessClientControllerTest` | **Sustitución del adaptador de red del frontend por dobles de prueba (`FakeChessServicePort`, `RealtimeEventsPort` stub y `PromotionChooser`)** sin modificar `ChessClientController`: partida completa, Replay paso a paso, alertas de desconexión/reconexión del rival, registro/login/logout, subcoronación a Caballo (`N`) y tablas por acuerdo. |
 
 **Resultado reproducible ejecutando `mvn clean test`:**
 ```text
-Chess Core - Dominio y Reglas ...................... SUCCESS (Tests run: 7, Failures: 0)
-Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 7, Failures: 0)
-Chess Frontend - UI Swing Hexagonal Ligera ......... SUCCESS (Tests run: 2, Failures: 0)
-BUILD SUCCESS (16/16 pruebas superadas)
+Chess Core - Dominio y Reglas ...................... SUCCESS (Tests run: 11, Failures: 0)
+Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 14, Failures: 0)
+Chess Frontend - UI Swing Hexagonal Ligera ......... SUCCESS (Tests run: 3, Failures: 0)
+BUILD SUCCESS (28/28 pruebas superadas)
 ```
 
 ---
@@ -436,6 +448,6 @@ El repositorio sigue el modelo **GitFlow** acompañado de integración y entrega
 
 ### Workflows de GitHub Actions
 - **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)**: se ejecuta automáticamente en cada `push` (`main`, `develop`, `feature/**`, `release/**`, `hotfix/**`) y `pull_request` hacia `main` y `develop`:
-  1. **`build-and-test`**: compila desde cero los tres módulos con JDK 17 (Temurin) y ejecuta `mvn -B clean verify` (16 pruebas JUnit 5 + publicación de reportes Surefire).
+  1. **`build-and-test`**: compila desde cero los tres módulos con JDK 17 (Temurin) y ejecuta `mvn -B clean verify` (28 pruebas JUnit 5 + publicación de reportes Surefire).
   2. **`architecture-check`**: valida automáticamente las fronteras de la arquitectura hexagonal (sin dependencias cruzadas ni frameworks en `chess-core`, `backend.architecture` o `frontend.architecture`) y comprueba que no existan binarios ni bases de datos rastreadas en Git.
 - **[`.github/workflows/release.yml`](.github/workflows/release.yml)**: se dispara al publicar etiquetas semánticas (`v*.*.*`), ejecuta `mvn -B clean package` y crea automáticamente la **GitHub Release** con notas generadas.

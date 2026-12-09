@@ -33,6 +33,8 @@ public final class FrontendModels {
         }
     }
 
+    public record AuthSessionView(String username, String token) {}
+
     public record MoveView(
             int number,
             String from,
@@ -64,6 +66,13 @@ public final class FrontendModels {
             String status,
             String turn,
             String winner,
+            String resultReason,
+            String drawOfferedBy,
+            long initialTimeSeconds,
+            long incrementSeconds,
+            long whiteTimeMillis,
+            long blackTimeMillis,
+            String lastTurnStartedAt,
             Map<String, String> board,
             List<MoveView> moves,
             MaterialView material,
@@ -91,6 +100,25 @@ public final class FrontendModels {
             return !isWhite(username) && !isBlack(username);
         }
 
+        public boolean hasClock() {
+            return initialTimeSeconds > 0;
+        }
+
+        public boolean isActiveGame() {
+            return "IN_PROGRESS".equals(status) || "CHECK".equals(status);
+        }
+
+        public boolean hasPendingDrawOfferFor(String username) {
+            return drawOfferedBy != null
+                    && !drawOfferedBy.isBlank()
+                    && !isSpectator(username)
+                    && !drawOfferedBy.equalsIgnoreCase(username);
+        }
+
+        public boolean hasDrawOfferedBy(String username) {
+            return drawOfferedBy != null && username != null && drawOfferedBy.equalsIgnoreCase(username);
+        }
+
         public MoveView lastMove() {
             return (moves == null || moves.isEmpty()) ? null : moves.get(moves.size() - 1);
         }
@@ -116,6 +144,7 @@ public final class FrontendModels {
             String blackPlayer,
             String status,
             String winner,
+            String resultReason,
             int totalMoves,
             List<ReplayStepView> steps
     ) {}

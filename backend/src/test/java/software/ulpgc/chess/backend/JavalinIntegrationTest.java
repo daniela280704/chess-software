@@ -215,14 +215,170 @@ class JavalinIntegrationTest {
         marcosReconnectedWs.sendClose(WebSocket.NORMAL_CLOSURE, "done");
     }
 
+    @Test
+    void authRegisterLoginProtectedActionsAndMutualDrawOverHttp() throws Exception {
+        // 1. Registrar cuenta Elena
+        HttpResponse<String> regRes = post("/api/auth/register", "{\"username\":\"ElenaAuth\",\"password\":\"secreto99\"}");
+        assertEquals(201, regRes.statusCode());
+        String elenaToken = gson.fromJson(regRes.body(), JsonObject.class).get("token").getAsString();
+
+        // 2. Verificar /api/auth/me con Bearer token
+        HttpResponse<String> meRes = getWithToken("/api/auth/me", elenaToken);
+        assertEquals(200, meRes.statusCode());
+        assertEquals("ElenaAuth", gson.fromJson(meRes.body(), JsonObject.class).get("username").getAsString());
+
+        // 3. Suplantar cuenta registrada sin token -> 401 UNAUTHORIZED
+        HttpResponse<String> unauthRes = post("/api/rooms", "{\"name\":\"Intruso\",\"player\":\"ElenaAuth\"}");
+        assertEquals(401, unauthRes.statusCode());
+
+        // 4. Crear sala autenticado + unión de Marcos + tablas por acuerdo
+        HttpResponse<String> createRes = postWithToken("/api/rooms",
+                "{\"name\":\"Sala Auth\",\"player\":\"ElenaAuth\",\"initialTimeSeconds\":300,\"incrementSeconds\":2}",
+                elenaToken);
+        assertEquals(201, createRes.statusCode());
+        JsonObject roomJson = gson.fromJson(createRes.body(), JsonObject.class);
+        String roomId = roomJson.get("id").getAsString();
+        String code = roomJson.get("code").getAsString();
+        assertEquals(300L, roomJson.get("initialTimeSeconds").getAsLong());
+
+        post("/api/rooms/join-by-code", "{\"code\":\"" + code + "\",\"player\":\"MarcosGuest\",\"spectator\":false}");
+
+        HttpResponse<String> offerRes = postWithToken("/api/rooms/" + roomId + "/draw/offer",
+                "{\"player\":\"ElenaAuth\"}", elenaToken);
+        assertEquals(200, offerRes.statusCode());
+        assertEquals("ElenaAuth", gson.fromJson(offerRes.body(), JsonObject.class).get("drawOfferedBy").getAsString());
+
+        HttpResponse<String> acceptRes = post("/api/rooms/" + roomId + "/draw/respond",
+                "{\"player\":\"MarcosGuest\",\"accept\":true}");
+        assertEquals(200, acceptRes.statusCode());
+        assertEquals("DRAW", gson.fromJson(acceptRes.body(), JsonObject.class).get("status").getAsString());
+    }
+
+    @Test
+    void broadcastsTimeoutAndProlongedDisconnectAbandonmentOverWebSocket() throws Exception {
+        // Arrancar servidor dedicado con timeout de abandono corto (1s)
+        BackendConfig fastConfig = new BackendConfig(0, "sqlite", tempDir.resolve("fast"), 1L, false);
+        JavalinHttpServer fastServer = BackendMain.bootstrap(fastConfig);
+        int fastPort = fastServer.start(0);
+        String fastHttp = "http://localhost:" + fastPort;
+        String fastWs = "ws://localhost:" + fastPort;
+
+        try {
+            // A) Caída de bandera (reloj 1s)
+            HttpRequest createTimed = HttpRequest.newBuilder(URI.create(fastHttp + "/api/rooms"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Reloj 1s\",\"player\":\"Elena\",\"initialTimeSeconds\":1,\"incrementSeconds\":0}"))
+                    .build();
+            JsonObject timedRoom = gson.fromJson(client.send(createTimed, HttpResponse.BodyHandlers.ofString()).body(), JsonObject.class);
+            String timedId = timedRoom.get("id").getAsString();
+            String timedCode = timedRoom.get("code").getAsString();
+
+            CompletableFuture<JsonObject> timeoutFuture = new CompletableFuture<>();
+            StringBuilder buf1 = new StringBuilder();
+            WebSocket wsTimed = client.newWebSocketBuilder()
+                    .buildAsync(URI.create(fastWs + "/ws/rooms/" + timedId + "?player=Elena"), new WebSocket.Listener() {
+                        @Override public void onOpen(WebSocket ws) { ws.request(1); }
+                        @Override public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+                            buf1.append(data);
+                            if (last) {
+                                JsonObject ev = gson.fromJson(buf1.toString(), JsonObject.class);
+                                buf1.setLength(0);
+                                if ("GAME_TIMEOUT".equals(ev.get("type").getAsString())) {
+                                    timeoutFuture.complete(ev);
+                                }
+                            }
+                            ws.request(1);
+                            return CompletableFuture.completedFuture(null);
+                        }
+                    }).get(5, TimeUnit.SECONDS);
+
+            HttpRequest joinTimed = HttpRequest.newBuilder(URI.create(fastHttp + "/api/rooms/join-by-code"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"code\":\"" + timedCode + "\",\"player\":\"Marcos\",\"spectator\":false}"))
+                    .build();
+            client.send(joinTimed, HttpResponse.BodyHandlers.ofString());
+
+            JsonObject timeoutEv = timeoutFuture.get(5, TimeUnit.SECONDS);
+            assertEquals("TIMEOUT", timeoutEv.getAsJsonObject("room").get("status").getAsString());
+            assertEquals("Marcos", timeoutEv.getAsJsonObject("room").get("winner").getAsString());
+            wsTimed.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+
+            // B) Victoria automática por abandono tras desconexión prolongada (>1s)
+            HttpRequest createAbandon = HttpRequest.newBuilder(URI.create(fastHttp + "/api/rooms"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Abandono 1s\",\"player\":\"Elena\",\"initialTimeSeconds\":600,\"incrementSeconds\":0}"))
+                    .build();
+            JsonObject abandonRoom = gson.fromJson(client.send(createAbandon, HttpResponse.BodyHandlers.ofString()).body(), JsonObject.class);
+            String abandonId = abandonRoom.get("id").getAsString();
+            String abandonCode = abandonRoom.get("code").getAsString();
+
+            HttpRequest joinAbandon = HttpRequest.newBuilder(URI.create(fastHttp + "/api/rooms/join-by-code"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"code\":\"" + abandonCode + "\",\"player\":\"Marcos\",\"spectator\":false}"))
+                    .build();
+            client.send(joinAbandon, HttpResponse.BodyHandlers.ofString());
+
+            CompletableFuture<JsonObject> abandonedFuture = new CompletableFuture<>();
+            StringBuilder buf2 = new StringBuilder();
+            WebSocket elenaWs = client.newWebSocketBuilder()
+                    .buildAsync(URI.create(fastWs + "/ws/rooms/" + abandonId + "?player=Elena"), new WebSocket.Listener() {
+                        @Override public void onOpen(WebSocket ws) { ws.request(1); }
+                        @Override public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+                            buf2.append(data);
+                            if (last) {
+                                JsonObject ev = gson.fromJson(buf2.toString(), JsonObject.class);
+                                buf2.setLength(0);
+                                if ("GAME_ABANDONED".equals(ev.get("type").getAsString())) {
+                                    abandonedFuture.complete(ev);
+                                }
+                            }
+                            ws.request(1);
+                            return CompletableFuture.completedFuture(null);
+                        }
+                    }).get(5, TimeUnit.SECONDS);
+
+            WebSocket marcosWs = client.newWebSocketBuilder()
+                    .buildAsync(URI.create(fastWs + "/ws/rooms/" + abandonId + "?player=Marcos"), new WebSocket.Listener() {
+                        @Override public void onOpen(WebSocket ws) { ws.request(1); }
+                    }).get(5, TimeUnit.SECONDS);
+
+            Thread.sleep(150);
+            marcosWs.sendClose(WebSocket.NORMAL_CLOSURE, "disconnect").get(5, TimeUnit.SECONDS);
+
+            JsonObject abandonedEv = abandonedFuture.get(5, TimeUnit.SECONDS);
+            assertEquals("ABANDONED", abandonedEv.getAsJsonObject("room").get("status").getAsString());
+            assertEquals("Elena", abandonedEv.getAsJsonObject("room").get("winner").getAsString());
+            elenaWs.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+        } finally {
+            fastServer.stop();
+        }
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + path)).GET().build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> getWithToken(String path, String token) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .header("Authorization", "Bearer " + token)
+                .GET()
+                .build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> post(String path, String json) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postWithToken(String path, String json, String token) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + token)
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
