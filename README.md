@@ -103,6 +103,7 @@ chess-software/
 │       ├── model/
 │       │   ├── board/                # Color, File, Rank, Square, Piece
 │       │   ├── Board.java            # Record inmutable con operaciones puras de tablero
+│       │   ├── CastlingRight.java    # Enum de derechos de enroque (corto/largo por bando)
 │       │   ├── State.java            # Turno, derechos de enroque y casilla en passant
 │       │   ├── Position.java         # Board + State + transición inmutable apply(Move)
 │       │   ├── Move.java             # Movimiento con notación, promoción y timestamp
@@ -113,6 +114,7 @@ chess-software/
 │       │   └── Room.java             # Agregado de sala (código, jugadores, espectadores, partida, chat)
 │       └── domain/
 │           ├── Rule.java             # Contrato funcional de regla de validación
+│           ├── ValidationResult.java # Resultado tipado de validación (válido / motivo de rechazo)
 │           ├── MoveValidator.java    # Cadena composable de reglas (Factory Method standard())
 │           ├── CheckDetector.java    # Detección de ataques y jaque con Streams
 │           ├── MaterialEvaluator.java# Evaluador de balance material y capturas (aportación propia)
@@ -266,6 +268,7 @@ flowchart LR
 
 | Método | Ruta | Cuerpo petición (JSON) | Respuesta exitosa | Errores posibles |
 | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/` | — | `200 OK` Índice JSON informativo del servicio y rutas REST/WS | — |
 | `GET` | `/api/health` | — | `200 OK` `{"status":"UP","service":"chess-backend"}` | — |
 | `GET` | `/api/rooms` | — | `200 OK` `[RoomDto, ...]` | — |
 | `POST` | `/api/rooms` | `{"name":"Copa ULPGC","player":"Elena"}` | `201 Created` `RoomDto` | `400 VALIDATION_ERROR` |
@@ -287,8 +290,8 @@ flowchart LR
 
 ### 8.2. Canal WebSocket en tiempo real
 
-- **Suscripción por sala:** `ws://localhost:8080/ws/rooms/{roomId}?player={usuario}`
-- **Suscripción global al lobby:** `ws://localhost:8080/ws/lobby`
+- **Suscripción por sala (usada por el cliente Swing):** `ws://localhost:8080/ws/rooms/{roomId}?player={usuario}`
+- **Suscripción global al lobby (expuesta por el backend):** `ws://localhost:8080/ws/lobby` *(disponible para clientes que quieran eventos globales en tiempo real; el cliente Swing actual actualiza la tabla del lobby bajo demanda mediante `GET /api/rooms`)*
 - **Formato de evento publicado:**
 ```json
 {
@@ -392,7 +395,7 @@ Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real 
 - **Reglas no cubiertas:** no se detectan automáticamente tablas por triple repetición, regla de los 50 movimientos ni insuficiencia de material (se pueden cerrar partidas mediante rendición o añadir como nuevas reglas sin modificar el flujo actual).
 - **Autenticación ligera:** los usuarios se identifican por nombre de usuario en el cliente (adecuado al alcance local/académico; no incluye contraseñas ni tokens JWT).
 - **Concurrencia:** los métodos de persistencia están sincronizados en instancia única de backend; no se plantea escalado horizontal multi-nodo.
-- **Reconexión WebSocket:** el cliente realiza pings periódicos en el servidor y reintenta reconectar automáticamente cada 2 segundos ante cortes inesperados; además, la interfaz informa del estado en la barra inferior y ofrece el botón *«Sincronizar»* por HTTP como respaldo inmediato.
+- **Reconexión WebSocket:** el servidor envía pings automáticos cada 10 segundos y el cliente reintenta reconectar automáticamente cada 2 segundos ante cortes inesperados; además, la interfaz informa del estado en la barra inferior y ofrece el botón *«Sincronizar»* por HTTP como respaldo inmediato.
 
 ---
 
