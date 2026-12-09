@@ -9,7 +9,7 @@ import java.util.function.Consumer;
  */
 public interface RealtimeEventsPort {
 
-    void subscribeToRoom(String roomId, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus);
+    void subscribeToRoom(String roomId, String username, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus);
 
     void unsubscribe();
 }

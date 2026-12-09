@@ -287,7 +287,7 @@ flowchart LR
 
 ### 8.2. Canal WebSocket en tiempo real
 
-- **Suscripción por sala:** `ws://localhost:8080/ws/rooms/{roomId}`
+- **Suscripción por sala:** `ws://localhost:8080/ws/rooms/{roomId}?player={usuario}`
 - **Suscripción global al lobby:** `ws://localhost:8080/ws/lobby`
 - **Formato de evento publicado:**
 ```json
@@ -307,7 +307,7 @@ flowchart LR
   }
 }
 ```
-Tipos de evento emitidos: `ROOM_CREATED`, `PLAYER_JOINED`, `SPECTATOR_JOINED`, `MOVE_PLAYED`, `GAME_RESIGNED`, `CHAT_MESSAGE`.
+Tipos de evento emitidos: `ROOM_CREATED`, `PLAYER_JOINED`, `SPECTATOR_JOINED`, `MOVE_PLAYED`, `GAME_RESIGNED`, `CHAT_MESSAGE`, `PLAYER_DISCONNECTED` y `PLAYER_RECONNECTED` (los eventos de presencia incluyen `player` y `message` para notificar inmediatamente al rival cuando el otro usuario cierra el cliente o vuelve a conectarse).
 
 ---
 
@@ -398,7 +398,7 @@ Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real 
 
 ## 15. Verificación realizada
 
-La verificación combina **14 pruebas automatizadas JUnit 5** en los tres módulos y ejecución real end-to-end:
+La verificación combina **16 pruebas automatizadas JUnit 5** en los tres módulos y ejecución real end-to-end:
 
 | Módulo | Clase de test | Qué verifica |
 | :--- | :--- | :--- |
@@ -407,15 +407,15 @@ La verificación combina **14 pruebas automatizadas JUnit 5** en los tres módul
 | `chess-core` | `MaterialEvaluatorTest` | Puntuación inicial (39 vs 39), balance tras captura (+1) y listado de piezas capturadas. |
 | `backend` | `RoomUseCasesTest` | Ciclo completo (crear sala, unir por código, sala llena `RoomFullException`, modo espectador, movimientos, histórico, chat, errores `RoomNotFoundException`/`InvalidMoveException` y rendición) **sustituyendo los adaptadores reales por dobles de prueba (`InMemoryRoomRepository` y `RecordingEventPublisher`)**. |
 | `backend` | `PersistenceRestartTest` | **Reinicio real de persistencia:** guarda salas, movimientos y chat en `SqliteRoomRepository` y `FileRoomRepository`, instancia un repositorio nuevo desde cero y verifica que todos los datos se conservan intactos. |
-| `backend` | `JavalinIntegrationTest` | Prueba HTTP y WebSocket real contra Javalin arrancado en puerto efímero: `/api/health`, creación (`201`), unión por código (`200`), jugada legal (`200`), difusión `MOVE_PLAYED` en tiempo real por WebSocket al rival, jugada ilegal (`400 INVALID_MOVE`), sala inexistente (`404 ROOM_NOT_FOUND`) e histórico (`200`). |
-| `frontend` | `ChessClientControllerTest` | **Sustitución del adaptador de red del frontend por un doble de prueba (`FakeChessServicePort`)** sin modificar `ChessClientController`: dos controladores juegan una partida, validan rechazo de jugada ilegal y recorren el Modo Replay paso a paso. |
+| `backend` | `JavalinIntegrationTest` | Prueba HTTP y WebSocket real contra Javalin arrancado en puerto efímero: `/api/health`, creación (`201`), unión por código (`200`), jugada legal (`200`), difusión `MOVE_PLAYED` en tiempo real por WebSocket al rival, notificación `PLAYER_DISCONNECTED` y `PLAYER_RECONNECTED` al cerrar/reconectar un cliente, jugada ilegal (`400 INVALID_MOVE`), sala inexistente (`404 ROOM_NOT_FOUND`) e histórico (`200`). |
+| `frontend` | `ChessClientControllerTest` | **Sustitución del adaptador de red del frontend por dobles de prueba (`FakeChessServicePort` y `RealtimeEventsPort` stub)** sin modificar `ChessClientController`: dos controladores juegan una partida, validan rechazo de jugada ilegal, recorren el Modo Replay paso a paso y verifican las alertas en tiempo real ante desconexión/reconexión del rival. |
 
 **Resultado reproducible ejecutando `mvn clean test`:**
 ```text
 Chess Core - Dominio y Reglas ...................... SUCCESS (Tests run: 7, Failures: 0)
-Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 6, Failures: 0)
-Chess Frontend - UI Swing Hexagonal Ligera ......... SUCCESS (Tests run: 1, Failures: 0)
-BUILD SUCCESS (14/14 pruebas superadas)
+Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 7, Failures: 0)
+Chess Frontend - UI Swing Hexagonal Ligera ......... SUCCESS (Tests run: 2, Failures: 0)
+BUILD SUCCESS (16/16 pruebas superadas)
 ```
 
 ---
@@ -433,6 +433,6 @@ El repositorio sigue el modelo **GitFlow** acompañado de integración y entrega
 
 ### Workflows de GitHub Actions
 - **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)**: se ejecuta automáticamente en cada `push` (`main`, `develop`, `feature/**`, `release/**`, `hotfix/**`) y `pull_request` hacia `main` y `develop`:
-  1. **`build-and-test`**: compila desde cero los tres módulos con JDK 17 (Temurin) y ejecuta `mvn -B clean verify` (14 pruebas JUnit 5 + publicación de reportes Surefire).
+  1. **`build-and-test`**: compila desde cero los tres módulos con JDK 17 (Temurin) y ejecuta `mvn -B clean verify` (16 pruebas JUnit 5 + publicación de reportes Surefire).
   2. **`architecture-check`**: valida automáticamente las fronteras de la arquitectura hexagonal (sin dependencias cruzadas ni frameworks en `chess-core`, `backend.architecture` o `frontend.architecture`) y comprueba que no existan binarios ni bases de datos rastreadas en Git.
 - **[`.github/workflows/release.yml`](.github/workflows/release.yml)**: se dispara al publicar etiquetas semánticas (`v*.*.*`), ejecuta `mvn -B clean package` y crea automáticamente la **GitHub Release** con notas generadas.

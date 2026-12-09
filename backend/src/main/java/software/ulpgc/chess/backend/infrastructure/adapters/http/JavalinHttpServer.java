@@ -174,7 +174,7 @@ public class JavalinHttpServer {
         javalin.ws("/ws/rooms/{id}", ws -> {
             ws.onConnect(ctx -> {
                 ctx.enableAutomaticPings(10, TimeUnit.SECONDS);
-                wsPublisher.subscribeRoom(ctx.pathParam("id"), ctx);
+                wsPublisher.subscribeRoom(ctx.pathParam("id"), ctx.queryParam("player"), ctx);
             });
             ws.onClose(ctx -> wsPublisher.unsubscribeRoom(ctx.pathParam("id"), ctx));
             ws.onError(ctx -> wsPublisher.unsubscribeRoom(ctx.pathParam("id"), ctx));
