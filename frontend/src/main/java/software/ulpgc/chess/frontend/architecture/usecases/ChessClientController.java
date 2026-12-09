@@ -310,6 +310,10 @@ public class ChessClientController {
         refreshRooms();
     }
 
+    public void shutdown() {
+        realtime.unsubscribe();
+    }
+
     private void enterRoom(RoomView room) {
         realtime.unsubscribe();
         this.activeRoom = room;
@@ -320,23 +324,57 @@ public class ChessClientController {
 
         realtime.subscribeToRoom(
                 room.id(),
-                event -> {
-                    if (event != null && event.room() != null) {
-                        this.activeRoom = event.room();
-                        if (!replayMode) {
-                            clearSelection();
-                            notifyActiveRoomUpdated();
-                            if ("MOVE_PLAYED".equals(event.type()) && event.room().lastMove() != null) {
-                                MoveView last = event.room().lastMove();
-                                notifyStatus("Actualizado en tiempo real: " + last.player() + " jugó " + last.notation(), false);
-                            } else if ("PLAYER_JOINED".equals(event.type())) {
-                                notifyStatus("Se ha unido un rival a la sala: " + event.room().blackPlayer(), false);
-                            }
-                        }
-                    }
-                },
+                username,
+                this::handleRoomEvent,
                 statusMsg -> notifyStatus(statusMsg, false)
         );
+    }
+
+    private void handleRoomEvent(RoomEventView event) {
+        if (event == null) {
+            return;
+        }
+        if ("PLAYER_DISCONNECTED".equals(event.type())) {
+            handlePresenceEvent(event, true);
+            return;
+        }
+        if ("PLAYER_RECONNECTED".equals(event.type())) {
+            handlePresenceEvent(event, false);
+            return;
+        }
+        if (event.room() != null) {
+            this.activeRoom = event.room();
+            if (!replayMode) {
+                clearSelection();
+                notifyActiveRoomUpdated();
+                if ("MOVE_PLAYED".equals(event.type()) && event.room().lastMove() != null) {
+                    MoveView last = event.room().lastMove();
+                    notifyStatus("Actualizado en tiempo real: " + last.player() + " jugó " + last.notation(), false);
+                } else if ("PLAYER_JOINED".equals(event.type())) {
+                    notifyStatus("Se ha unido un rival a la sala: " + event.room().blackPlayer(), false);
+                } else if ("GAME_RESIGNED".equals(event.type())) {
+                    notifyStatus("Partida finalizada por rendición. Gana " + event.room().winner(), false);
+                }
+            }
+        }
+    }
+
+    private void handlePresenceEvent(RoomEventView event, boolean disconnected) {
+        String affectedPlayer = event.player();
+        if (affectedPlayer != null && affectedPlayer.equalsIgnoreCase(this.username)) {
+            return;
+        }
+        boolean isOpponent = affectedPlayer != null
+                && activeRoom != null
+                && (activeRoom.isWhite(affectedPlayer) || activeRoom.isBlack(affectedPlayer));
+        String rolePrefix = isOpponent ? "El rival " : "El usuario ";
+        String fallback = event.message() != null
+                ? event.message()
+                : (disconnected ? "Un participante se ha desconectado de la sala" : "Un participante se ha reconectado a la sala");
+        String text = affectedPlayer != null
+                ? rolePrefix + affectedPlayer + (disconnected ? " se ha desconectado de la sala" : " se ha reconectado a la sala")
+                : fallback;
+        notifyStatus(text, disconnected);
     }
 
     private void setSelection(Square square) {

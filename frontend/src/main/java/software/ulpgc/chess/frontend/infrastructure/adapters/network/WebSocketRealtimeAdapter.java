@@ -5,8 +5,10 @@ import software.ulpgc.chess.frontend.architecture.model.FrontendModels.RoomEvent
 import software.ulpgc.chess.frontend.architecture.ports.RealtimeEventsPort;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executors;
@@ -16,7 +18,7 @@ import java.util.function.Consumer;
 
 /**
  * Adaptador de salida en tiempo real sobre WebSocket (JDK 17 HttpClient)
- * con reconexión automática ante cierres inesperados.
+ * con identificación de usuario y reconexión automática ante cierres inesperados.
  */
 public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
 
@@ -31,6 +33,7 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
 
     private volatile WebSocket activeSocket;
     private volatile String subscribedRoomId;
+    private volatile String subscribedUsername;
     private volatile boolean manualUnsubscribe;
 
     public WebSocketRealtimeAdapter(String wsBaseUrl) {
@@ -40,24 +43,30 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
     @Override
     public synchronized void subscribeToRoom(
             String roomId,
+            String username,
             Consumer<RoomEventView> onEvent,
             Consumer<String> onConnectionStatus
     ) {
         unsubscribe();
         this.subscribedRoomId = roomId;
+        this.subscribedUsername = username;
         this.manualUnsubscribe = false;
-        connect(roomId, onEvent, onConnectionStatus);
+        connect(roomId, username, onEvent, onConnectionStatus);
     }
 
     private void connect(
             String roomId,
+            String username,
             Consumer<RoomEventView> onEvent,
             Consumer<String> onConnectionStatus
     ) {
         if (manualUnsubscribe || !roomId.equals(subscribedRoomId)) {
             return;
         }
-        String uri = wsBaseUrl + "/ws/rooms/" + roomId;
+        String query = (username != null && !username.isBlank())
+                ? "?player=" + URLEncoder.encode(username.trim(), StandardCharsets.UTF_8)
+                : "";
+        String uri = wsBaseUrl + "/ws/rooms/" + roomId + query;
         StringBuilder buffer = new StringBuilder();
 
         httpClient.newWebSocketBuilder()
@@ -92,7 +101,7 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
                     public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
                         if (!manualUnsubscribe && roomId.equals(subscribedRoomId)) {
                             onConnectionStatus.accept("Reconectando WebSocket...");
-                            scheduleReconnect(roomId, onEvent, onConnectionStatus);
+                            scheduleReconnect(roomId, username, onEvent, onConnectionStatus);
                         }
                         return CompletableFuture.completedFuture(null);
                     }
@@ -101,14 +110,14 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
                     public void onError(WebSocket webSocket, Throwable error) {
                         if (!manualUnsubscribe && roomId.equals(subscribedRoomId)) {
                             onConnectionStatus.accept("WebSocket interrumpido (" + error.getMessage() + "), reconectando...");
-                            scheduleReconnect(roomId, onEvent, onConnectionStatus);
+                            scheduleReconnect(roomId, username, onEvent, onConnectionStatus);
                         }
                     }
                 })
                 .exceptionally(ex -> {
                     if (!manualUnsubscribe && roomId.equals(subscribedRoomId)) {
                         onConnectionStatus.accept("Reintentando conexión WebSocket...");
-                        scheduleReconnect(roomId, onEvent, onConnectionStatus);
+                        scheduleReconnect(roomId, username, onEvent, onConnectionStatus);
                     }
                     return null;
                 });
@@ -116,19 +125,21 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
 
     private void scheduleReconnect(
             String roomId,
+            String username,
             Consumer<RoomEventView> onEvent,
             Consumer<String> onConnectionStatus
     ) {
-        reconnectExecutor.schedule(() -> connect(roomId, onEvent, onConnectionStatus), 2, TimeUnit.SECONDS);
+        reconnectExecutor.schedule(() -> connect(roomId, username, onEvent, onConnectionStatus), 2, TimeUnit.SECONDS);
     }
 
     @Override
     public synchronized void unsubscribe() {
         this.manualUnsubscribe = true;
         this.subscribedRoomId = null;
+        this.subscribedUsername = null;
         if (activeSocket != null) {
             try {
-                activeSocket.sendClose(WebSocket.NORMAL_CLOSURE, "leaving room");
+                activeSocket.sendClose(WebSocket.NORMAL_CLOSURE, "leaving room").get(1, TimeUnit.SECONDS);
             } catch (Exception ignored) {
             }
             activeSocket = null;

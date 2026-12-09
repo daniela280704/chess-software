@@ -12,6 +12,8 @@ import software.ulpgc.chess.frontend.architecture.usecases.ChessClientController
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -24,7 +26,7 @@ class ChessClientControllerTest {
 
     private static final RealtimeEventsPort NO_OP_REALTIME = new RealtimeEventsPort() {
         @Override
-        public void subscribeToRoom(String roomId, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus) {
+        public void subscribeToRoom(String roomId, String username, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus) {
             onConnectionStatus.accept("Mock realtime conectado");
         }
 
@@ -88,5 +90,63 @@ class ChessClientControllerTest {
         whiteClient.exitReplay();
         assertFalse(whiteClient.isReplayMode());
         assertFalse(statusMessages.isEmpty());
+    }
+
+    @Test
+    void notifiesObserverWhenOpponentDisconnectsAndReconnects() {
+        FakeChessServicePort fakeBackend = new FakeChessServicePort();
+        AtomicReference<Consumer<RoomEventView>> capturedEventSink = new AtomicReference<>();
+        AtomicBoolean unsubscribed = new AtomicBoolean(false);
+
+        RealtimeEventsPort stubRealtime = new RealtimeEventsPort() {
+            @Override
+            public void subscribeToRoom(String roomId, String username, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus) {
+                capturedEventSink.set(onEvent);
+                onConnectionStatus.accept("Conectado como " + username);
+            }
+
+            @Override
+            public void unsubscribe() {
+                unsubscribed.set(true);
+            }
+        };
+
+        ChessClientController whiteClient = new ChessClientController(fakeBackend, stubRealtime, "Elena");
+        ChessClientController blackClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Marcos");
+
+        List<String> errorAlerts = new ArrayList<>();
+        List<String> infoMessages = new ArrayList<>();
+        whiteClient.addObserver(new ClientObserver() {
+            @Override public void onRoomsUpdated(List<RoomView> rooms) {}
+            @Override public void onActiveRoomUpdated(RoomView room) {}
+            @Override public void onReplayUpdated(HistoryView history, int currentStepIndex, boolean active) {}
+            @Override public void onSelectionChanged() {}
+            @Override public void onStatusMessage(String message, boolean isError) {
+                if (isError) errorAlerts.add(message);
+                else infoMessages.add(message);
+            }
+        });
+
+        whiteClient.createRoom("Sala Presencia");
+        blackClient.joinRoomByCode(whiteClient.activeRoom().code(), false);
+        whiteClient.refreshActiveRoom();
+
+        assertNotNull(capturedEventSink.get());
+
+        // Simular desconexión del rival Marcos
+        capturedEventSink.get().accept(new RoomEventView(
+                "PLAYER_DISCONNECTED", null, "Marcos", "El usuario Marcos se ha desconectado de la sala"
+        ));
+        assertTrue(errorAlerts.stream().anyMatch(m -> m.contains("rival") && m.contains("Marcos") && m.contains("desconectado")));
+
+        // Simular reconexión del rival Marcos
+        capturedEventSink.get().accept(new RoomEventView(
+                "PLAYER_RECONNECTED", null, "Marcos", "El usuario Marcos se ha reconectado a la sala"
+        ));
+        assertTrue(infoMessages.stream().anyMatch(m -> m.contains("rival") && m.contains("Marcos") && m.contains("reconectado")));
+
+        // Cierre del cliente cancela la suscripción WebSocket
+        whiteClient.shutdown();
+        assertTrue(unsubscribed.get());
     }
 }

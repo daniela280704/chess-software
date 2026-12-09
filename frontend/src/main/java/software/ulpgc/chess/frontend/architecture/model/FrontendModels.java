@@ -120,5 +120,9 @@ public final class FrontendModels {
             List<ReplayStepView> steps
     ) {}
 
-    public record RoomEventView(String type, RoomView room) {}
+    public record RoomEventView(String type, RoomView room, String player, String message) {
+        public RoomEventView(String type, RoomView room) {
+            this(type, room, null, null);
+        }
+    }
 }
