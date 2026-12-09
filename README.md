@@ -1,5 +1,7 @@
 # Chess Software — Sistema de Salas para Jugar al Ajedrez
 
+[![CI - Build, Test & Hexagonal Check](https://github.com/daniela280704/chess-software/actions/workflows/ci.yml/badge.svg)](https://github.com/daniela280704/chess-software/actions/workflows/ci.yml)
+
 > **Ingeniería del Software II** — Escuela de Ingeniería Informática (ULPGC)  
 > Proyecto individual: Arquitectura de sistemas, frontend, backend y arquitectura hexagonal.
 
@@ -92,6 +94,7 @@ mvn -pl frontend exec:java -Dexec.args="--server=http://localhost:8080 --user=Ma
 
 ```text
 chess-software/
+├── .github/workflows/                # CI/CD con GitHub Actions (ci.yml y release.yml)
 ├── pom.xml                           # POM padre multimódulo (Java 17)
 ├── .gitignore                        # Ignora target/, .idea/, *.db, data/, binarios
 ├── docs/screenshots/                 # Capturas reales de la aplicación en ejecución
@@ -141,7 +144,7 @@ chess-software/
             ├── FrontendMain.java     # Composition Root del frontend
             └── adapters/
                 ├── network/          # HttpChessServiceAdapter, WebSocketRealtimeAdapter
-                └── ui/               # ChessFrame, BoardPanel, LobbyPanel, HistoryReplayPanel, ChatPanel
+                └── ui/               # ChessFrame, BoardPanel, LobbyPanel, HistoryReplayPanel, ChatPanel, UiTheme
 ```
 
 ---
@@ -389,7 +392,7 @@ Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real 
 - **Reglas no cubiertas:** no se detectan automáticamente tablas por triple repetición, regla de los 50 movimientos ni insuficiencia de material (se pueden cerrar partidas mediante rendición o añadir como nuevas reglas sin modificar el flujo actual).
 - **Autenticación ligera:** los usuarios se identifican por nombre de usuario en el cliente (adecuado al alcance local/académico; no incluye contraseñas ni tokens JWT).
 - **Concurrencia:** los métodos de persistencia están sincronizados en instancia única de backend; no se plantea escalado horizontal multi-nodo.
-- **Reconexión WebSocket:** si la conexión WebSocket se interrumpe, la interfaz informa del estado en la barra inferior y ofrece el botón *«Sincronizar sala»* por HTTP como respaldo inmediato.
+- **Reconexión WebSocket:** el cliente realiza pings periódicos en el servidor y reintenta reconectar automáticamente cada 2 segundos ante cortes inesperados; además, la interfaz informa del estado en la barra inferior y ofrece el botón *«Sincronizar»* por HTTP como respaldo inmediato.
 
 ---
 
@@ -414,3 +417,22 @@ Chess Backend - Arquitectura Hexagonal ............. SUCCESS (Tests run: 6, Fail
 Chess Frontend - UI Swing Hexagonal Ligera ......... SUCCESS (Tests run: 1, Failures: 0)
 BUILD SUCCESS (14/14 pruebas superadas)
 ```
+
+---
+
+## 16. Flujo de trabajo GitFlow y CI/CD con GitHub Actions
+
+El repositorio sigue el modelo **GitFlow** acompañado de integración y entrega continua con **GitHub Actions**:
+
+### Ramas GitFlow
+- **`main`**: rama principal estable con la versión final evaluable y etiquetas semánticas (`v1.0.0`, etc.).
+- **`develop`**: rama de integración continua sobre la que se combinan las nuevas funcionalidades.
+- **`feature/*`**: ramas temporales nacidas de `develop` para cada funcionalidad o mejora (integradas mediante `merge --no-ff`).
+- **`release/*`**: ramas de preparación de versión desde `develop` hacia `main` y de vuelta a `develop`, cerradas con tag semántico.
+- **`hotfix/*`**: ramas de corrección urgente desde `main` integradas tanto en `main` como en `develop`.
+
+### Workflows de GitHub Actions
+- **[`.github/workflows/ci.yml`](.github/workflows/ci.yml)**: se ejecuta automáticamente en cada `push` (`main`, `develop`, `feature/**`, `release/**`, `hotfix/**`) y `pull_request` hacia `main` y `develop`:
+  1. **`build-and-test`**: compila desde cero los tres módulos con JDK 17 (Temurin) y ejecuta `mvn -B clean verify` (14 pruebas JUnit 5 + publicación de reportes Surefire).
+  2. **`architecture-check`**: valida automáticamente las fronteras de la arquitectura hexagonal (sin dependencias cruzadas ni frameworks en `chess-core`, `backend.architecture` o `frontend.architecture`) y comprueba que no existan binarios ni bases de datos rastreadas en Git.
+- **[`.github/workflows/release.yml`](.github/workflows/release.yml)**: se dispara al publicar etiquetas semánticas (`v*.*.*`), ejecuta `mvn -B clean package` y crea automáticamente la **GitHub Release** con notas generadas.
