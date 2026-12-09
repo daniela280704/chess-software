@@ -9,13 +9,21 @@ import software.ulpgc.chess.backend.architecture.exceptions.DomainException;
 import software.ulpgc.chess.backend.architecture.exceptions.InvalidMoveException;
 import software.ulpgc.chess.backend.architecture.exceptions.RoomFullException;
 import software.ulpgc.chess.backend.architecture.exceptions.RoomNotFoundException;
+import software.ulpgc.chess.backend.architecture.exceptions.UnauthorizedException;
+import software.ulpgc.chess.backend.architecture.exceptions.UserAlreadyExistsException;
 import software.ulpgc.chess.backend.architecture.exceptions.ValidationException;
+import software.ulpgc.chess.backend.architecture.ports.TokenService;
+import software.ulpgc.chess.backend.architecture.ports.UserRepository;
+import software.ulpgc.chess.backend.architecture.usecases.CheckGameClockUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.CreateRoomUseCase;
+import software.ulpgc.chess.backend.architecture.usecases.DrawOfferUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.GetGameHistoryUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.GetRoomUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.JoinRoomUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.ListRoomsUseCase;
+import software.ulpgc.chess.backend.architecture.usecases.LoginUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.MakeMoveUseCase;
+import software.ulpgc.chess.backend.architecture.usecases.RegisterUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.ResignGameUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.SendChatMessageUseCase;
 import software.ulpgc.chess.backend.infrastructure.adapters.http.dto.ApiDtos;
@@ -24,6 +32,9 @@ import software.ulpgc.chess.core.model.Room;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -40,10 +51,18 @@ public class JavalinHttpServer {
     private final MakeMoveUseCase makeMoveUseCase;
     private final GetGameHistoryUseCase getGameHistoryUseCase;
     private final ResignGameUseCase resignGameUseCase;
+    private final DrawOfferUseCase drawOfferUseCase;
     private final SendChatMessageUseCase sendChatMessageUseCase;
+    private final RegisterUserUseCase registerUserUseCase;
+    private final LoginUserUseCase loginUserUseCase;
+    private final CheckGameClockUseCase checkGameClockUseCase;
+    private final UserRepository userRepository;
+    private final TokenService tokenService;
+    private final boolean authRequired;
     private final WebSocketRoomEventPublisher wsPublisher;
 
     private Javalin app;
+    private ScheduledExecutorService clockScheduler;
 
     public JavalinHttpServer(
             CreateRoomUseCase createRoomUseCase,
@@ -53,7 +72,14 @@ public class JavalinHttpServer {
             MakeMoveUseCase makeMoveUseCase,
             GetGameHistoryUseCase getGameHistoryUseCase,
             ResignGameUseCase resignGameUseCase,
+            DrawOfferUseCase drawOfferUseCase,
             SendChatMessageUseCase sendChatMessageUseCase,
+            RegisterUserUseCase registerUserUseCase,
+            LoginUserUseCase loginUserUseCase,
+            CheckGameClockUseCase checkGameClockUseCase,
+            UserRepository userRepository,
+            TokenService tokenService,
+            boolean authRequired,
             WebSocketRoomEventPublisher wsPublisher
     ) {
         this.createRoomUseCase = createRoomUseCase;
@@ -63,7 +89,14 @@ public class JavalinHttpServer {
         this.makeMoveUseCase = makeMoveUseCase;
         this.getGameHistoryUseCase = getGameHistoryUseCase;
         this.resignGameUseCase = resignGameUseCase;
+        this.drawOfferUseCase = drawOfferUseCase;
         this.sendChatMessageUseCase = sendChatMessageUseCase;
+        this.registerUserUseCase = registerUserUseCase;
+        this.loginUserUseCase = loginUserUseCase;
+        this.checkGameClockUseCase = checkGameClockUseCase;
+        this.userRepository = userRepository;
+        this.tokenService = tokenService;
+        this.authRequired = authRequired;
         this.wsPublisher = wsPublisher;
     }
 
@@ -77,13 +110,33 @@ public class JavalinHttpServer {
         registerExceptionHandlers(app);
 
         app.start(port);
+        startClockScheduler();
         return app.port();
     }
 
     public void stop() {
+        if (clockScheduler != null) {
+            clockScheduler.shutdownNow();
+            clockScheduler = null;
+        }
+        wsPublisher.shutdown();
         if (app != null) {
             app.stop();
         }
+    }
+
+    private void startClockScheduler() {
+        clockScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "chess-clock-watcher");
+            t.setDaemon(true);
+            return t;
+        });
+        clockScheduler.scheduleAtFixedRate(() -> {
+            try {
+                checkGameClockUseCase.checkAllActiveRooms();
+            } catch (Exception ignored) {
+            }
+        }, 1, 1, TimeUnit.SECONDS);
     }
 
     private void registerRoutes(Javalin javalin) {
@@ -94,6 +147,9 @@ public class JavalinHttpServer {
                         "note", "Este es el backend REST/WebSocket. Usa el cliente Swing (FrontendMain) o consulta los endpoints /api/*",
                         "endpoints", List.of(
                                 "GET /api/health",
+                                "POST /api/auth/register",
+                                "POST /api/auth/login",
+                                "GET /api/auth/me",
                                 "GET /api/rooms",
                                 "POST /api/rooms",
                                 "GET /api/rooms/{id}",
@@ -102,15 +158,40 @@ public class JavalinHttpServer {
                                 "POST /api/rooms/{id}/moves",
                                 "GET /api/rooms/{id}/history",
                                 "POST /api/rooms/{id}/resign",
+                                "POST /api/rooms/{id}/draw/offer",
+                                "POST /api/rooms/{id}/draw/respond",
                                 "POST /api/rooms/{id}/chat",
-                                "WS /ws/rooms/{id}"
+                                "WS /ws/rooms/{id}?player={usuario}"
                         )
                 )))));
 
         javalin.get("/api/health", ctx -> execute(ctx, input ->
                 Operation.Output.json(200, gson.toJson(Map.of("status", "UP", "service", "chess-backend")))));
 
+        // ---- Auth ----
+        javalin.post("/api/auth/register", ctx -> execute(ctx, input -> {
+            ApiDtos.AuthRequest req = parseBody(input.body(), ApiDtos.AuthRequest.class);
+            RegisterUserUseCase.AuthSession session = registerUserUseCase.execute(req.username(), req.password());
+            return Operation.Output.json(201, gson.toJson(new ApiDtos.AuthResponse(session.username(), session.token())));
+        }));
+
+        javalin.post("/api/auth/login", ctx -> execute(ctx, input -> {
+            ApiDtos.AuthRequest req = parseBody(input.body(), ApiDtos.AuthRequest.class);
+            RegisterUserUseCase.AuthSession session = loginUserUseCase.execute(req.username(), req.password());
+            return Operation.Output.json(200, gson.toJson(new ApiDtos.AuthResponse(session.username(), session.token())));
+        }));
+
+        javalin.get("/api/auth/me", ctx -> execute(ctx, input -> {
+            String token = extractBearerToken(ctx)
+                    .orElseThrow(() -> new UnauthorizedException("Falta el token de sesión (Authorization: Bearer)"));
+            String username = tokenService.resolveUsername(token)
+                    .orElseThrow(() -> new UnauthorizedException("Token de sesión inválido o expirado"));
+            return Operation.Output.json(200, gson.toJson(Map.of("username", username)));
+        }));
+
+        // ---- Rooms & Game ----
         javalin.get("/api/rooms", ctx -> execute(ctx, input -> {
+            checkGameClockUseCase.checkAllActiveRooms();
             List<ApiDtos.RoomDto> rooms = listRoomsUseCase.execute().stream()
                     .map(ApiDtos.RoomDto::from)
                     .toList();
@@ -119,13 +200,15 @@ public class JavalinHttpServer {
 
         javalin.post("/api/rooms", ctx -> execute(ctx, input -> {
             ApiDtos.CreateRoomRequest req = parseBody(input.body(), ApiDtos.CreateRoomRequest.class);
-            Room room = createRoomUseCase.execute(req.name(), req.player());
+            String actor = resolveActor(ctx, req.player());
+            Room room = createRoomUseCase.execute(req.name(), actor, req.initialTimeSeconds(), req.incrementSeconds());
             return Operation.Output.json(201, gson.toJson(ApiDtos.RoomDto.from(room)));
         }));
 
         javalin.post("/api/rooms/join-by-code", ctx -> execute(ctx, input -> {
             ApiDtos.JoinByCodeRequest req = parseBody(input.body(), ApiDtos.JoinByCodeRequest.class);
-            Room room = joinRoomUseCase.execute(req.code(), req.player(), req.spectator());
+            String actor = resolveActor(ctx, req.player());
+            Room room = joinRoomUseCase.execute(req.code(), actor, req.spectator());
             return Operation.Output.json(200, gson.toJson(ApiDtos.RoomDto.from(room)));
         }));
 
@@ -136,15 +219,17 @@ public class JavalinHttpServer {
 
         javalin.post("/api/rooms/{id}/join", ctx -> execute(ctx, input -> {
             ApiDtos.JoinRoomRequest req = parseBody(input.body(), ApiDtos.JoinRoomRequest.class);
-            Room room = joinRoomUseCase.execute(input.pathParam("id"), req.player(), req.spectator());
+            String actor = resolveActor(ctx, req.player());
+            Room room = joinRoomUseCase.execute(input.pathParam("id"), actor, req.spectator());
             return Operation.Output.json(200, gson.toJson(ApiDtos.RoomDto.from(room)));
         }));
 
         javalin.post("/api/rooms/{id}/moves", ctx -> execute(ctx, input -> {
             ApiDtos.MakeMoveRequest req = parseBody(input.body(), ApiDtos.MakeMoveRequest.class);
+            String actor = resolveActor(ctx, req.player());
             Room room = makeMoveUseCase.execute(
                     input.pathParam("id"),
-                    req.player(),
+                    actor,
                     req.from(),
                     req.to(),
                     req.promotion()
@@ -159,13 +244,29 @@ public class JavalinHttpServer {
 
         javalin.post("/api/rooms/{id}/resign", ctx -> execute(ctx, input -> {
             ApiDtos.ResignRequest req = parseBody(input.body(), ApiDtos.ResignRequest.class);
-            Room room = resignGameUseCase.execute(input.pathParam("id"), req.player());
+            String actor = resolveActor(ctx, req.player());
+            Room room = resignGameUseCase.execute(input.pathParam("id"), actor);
+            return Operation.Output.json(200, gson.toJson(ApiDtos.RoomDto.from(room)));
+        }));
+
+        javalin.post("/api/rooms/{id}/draw/offer", ctx -> execute(ctx, input -> {
+            ApiDtos.DrawOfferRequest req = parseBody(input.body(), ApiDtos.DrawOfferRequest.class);
+            String actor = resolveActor(ctx, req.player());
+            Room room = drawOfferUseCase.offer(input.pathParam("id"), actor);
+            return Operation.Output.json(200, gson.toJson(ApiDtos.RoomDto.from(room)));
+        }));
+
+        javalin.post("/api/rooms/{id}/draw/respond", ctx -> execute(ctx, input -> {
+            ApiDtos.DrawRespondRequest req = parseBody(input.body(), ApiDtos.DrawRespondRequest.class);
+            String actor = resolveActor(ctx, req.player());
+            Room room = drawOfferUseCase.respond(input.pathParam("id"), actor, req.accept());
             return Operation.Output.json(200, gson.toJson(ApiDtos.RoomDto.from(room)));
         }));
 
         javalin.post("/api/rooms/{id}/chat", ctx -> execute(ctx, input -> {
             ApiDtos.ChatRequest req = parseBody(input.body(), ApiDtos.ChatRequest.class);
-            Room room = sendChatMessageUseCase.execute(input.pathParam("id"), req.sender(), req.content());
+            String actor = resolveActor(ctx, req.sender());
+            Room room = sendChatMessageUseCase.execute(input.pathParam("id"), actor, req.content());
             return Operation.Output.json(200, gson.toJson(ApiDtos.RoomDto.from(room)));
         }));
     }
@@ -174,7 +275,11 @@ public class JavalinHttpServer {
         javalin.ws("/ws/rooms/{id}", ws -> {
             ws.onConnect(ctx -> {
                 ctx.enableAutomaticPings(10, TimeUnit.SECONDS);
-                wsPublisher.subscribeRoom(ctx.pathParam("id"), ctx.queryParam("player"), ctx);
+                String token = ctx.queryParam("token");
+                String player = (token != null && !token.isBlank())
+                        ? tokenService.resolveUsername(token).orElse(ctx.queryParam("player"))
+                        : ctx.queryParam("player");
+                wsPublisher.subscribeRoom(ctx.pathParam("id"), player, ctx);
             });
             ws.onClose(ctx -> wsPublisher.unsubscribeRoom(ctx.pathParam("id"), ctx));
             ws.onError(ctx -> wsPublisher.unsubscribeRoom(ctx.pathParam("id"), ctx));
@@ -191,8 +296,10 @@ public class JavalinHttpServer {
     }
 
     private void registerExceptionHandlers(Javalin javalin) {
+        javalin.exception(UnauthorizedException.class, (e, ctx) -> writeError(ctx, 401, e));
         javalin.exception(RoomNotFoundException.class, (e, ctx) -> writeError(ctx, 404, e));
         javalin.exception(RoomFullException.class, (e, ctx) -> writeError(ctx, 409, e));
+        javalin.exception(UserAlreadyExistsException.class, (e, ctx) -> writeError(ctx, 409, e));
         javalin.exception(InvalidMoveException.class, (e, ctx) -> writeError(ctx, 400, e));
         javalin.exception(ValidationException.class, (e, ctx) -> writeError(ctx, 400, e));
         javalin.exception(IllegalArgumentException.class, (e, ctx) ->
@@ -201,6 +308,49 @@ public class JavalinHttpServer {
         javalin.exception(Exception.class, (e, ctx) ->
                 ctx.status(500).contentType("application/json; charset=utf-8")
                         .result(gson.toJson(new ApiDtos.ErrorDto("INTERNAL_ERROR", "Error interno del servidor: " + e.getMessage()))));
+    }
+
+    /**
+     * Resuelve y valida la identidad del usuario:
+     * - Si llega Authorization: Bearer, exige token válido y coherencia con el usuario indicado.
+     * - Si no llega token, rechaza si la cuenta está registrada o si --auth-required=true.
+     */
+    private String resolveActor(Context ctx, String requestedPlayer) {
+        Optional<String> rawToken = extractBearerToken(ctx);
+        if (rawToken.isPresent()) {
+            String authenticated = tokenService.resolveUsername(rawToken.get())
+                    .orElseThrow(() -> new UnauthorizedException("Token de sesión inválido o expirado"));
+            if (requestedPlayer != null && !requestedPlayer.isBlank()
+                    && !requestedPlayer.trim().equalsIgnoreCase(authenticated)) {
+                throw new UnauthorizedException("El token pertenece a '" + authenticated
+                        + "' y no puede actuar como '" + requestedPlayer + "'");
+            }
+            return authenticated;
+        }
+        if (authRequired) {
+            throw new UnauthorizedException("Es obligatorio iniciar sesión para realizar esta operación");
+        }
+        if (requestedPlayer != null && !requestedPlayer.isBlank()
+                && userRepository.findByUsername(requestedPlayer.trim()).isPresent()) {
+            throw new UnauthorizedException("La cuenta '" + requestedPlayer.trim()
+                    + "' está registrada; inicia sesión con tu contraseña");
+        }
+        return requestedPlayer;
+    }
+
+    private Optional<String> extractBearerToken(Context ctx) {
+        String header = ctx.header("Authorization");
+        if (header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            String token = header.substring(7).trim();
+            if (!token.isEmpty()) {
+                return Optional.of(token);
+            }
+        }
+        String alt = ctx.header("X-Auth-Token");
+        if (alt != null && !alt.isBlank()) {
+            return Optional.of(alt.trim());
+        }
+        return Optional.empty();
     }
 
     private void writeError(Context ctx, int status, DomainException e) {

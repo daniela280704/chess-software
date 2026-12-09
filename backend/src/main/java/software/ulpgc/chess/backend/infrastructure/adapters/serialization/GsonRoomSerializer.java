@@ -33,6 +33,13 @@ public class GsonRoomSerializer implements RoomSerializer {
             List<String> spectators,
             String status,
             String winner,
+            String resultReason,
+            String drawOfferedBy,
+            Long initialTimeSeconds,
+            Long incrementSeconds,
+            Long whiteTimeMillis,
+            Long blackTimeMillis,
+            String lastTurnStartedAt,
             List<PersistedMove> moves,
             List<PersistedChat> chat,
             String createdAt,
@@ -41,6 +48,7 @@ public class GsonRoomSerializer implements RoomSerializer {
 
     @Override
     public String serialize(Room room) {
+        Game game = room.game();
         PersistedRoom snapshot = new PersistedRoom(
                 room.id(),
                 room.code(),
@@ -48,9 +56,16 @@ public class GsonRoomSerializer implements RoomSerializer {
                 room.whitePlayer().username(),
                 room.blackPlayer().map(Player::username).orElse(null),
                 room.spectators().stream().map(Player::username).toList(),
-                room.game().status().name(),
-                room.game().winner(),
-                room.game().moves().stream()
+                game.status().name(),
+                game.winner(),
+                game.resultReason(),
+                game.drawOfferedBy(),
+                game.initialTimeSeconds(),
+                game.incrementSeconds(),
+                game.whiteTimeMillis(),
+                game.blackTimeMillis(),
+                game.lastTurnStartedAt() != null ? game.lastTurnStartedAt().toString() : null,
+                game.moves().stream()
                         .map(m -> new PersistedMove(
                                 m.from().value(),
                                 m.to().value(),
@@ -93,7 +108,28 @@ public class GsonRoomSerializer implements RoomSerializer {
                 .map(Player::of)
                 .toList();
 
-        Game game = new Game(moves, GameStatus.valueOf(snapshot.status()), snapshot.winner());
+        long initialTime = snapshot.initialTimeSeconds() != null
+                ? snapshot.initialTimeSeconds()
+                : Game.DEFAULT_INITIAL_TIME_SECONDS;
+        long increment = snapshot.incrementSeconds() != null ? snapshot.incrementSeconds() : 0L;
+        long whiteMs = snapshot.whiteTimeMillis() != null ? snapshot.whiteTimeMillis() : initialTime * 1000L;
+        long blackMs = snapshot.blackTimeMillis() != null ? snapshot.blackTimeMillis() : initialTime * 1000L;
+        Instant lastTurn = (snapshot.lastTurnStartedAt() != null && !snapshot.lastTurnStartedAt().isBlank())
+                ? Instant.parse(snapshot.lastTurnStartedAt())
+                : null;
+
+        Game game = new Game(
+                moves,
+                GameStatus.valueOf(snapshot.status()),
+                snapshot.winner(),
+                snapshot.resultReason(),
+                snapshot.drawOfferedBy(),
+                initialTime,
+                increment,
+                whiteMs,
+                blackMs,
+                lastTurn
+        );
         return new Room(
                 snapshot.id(),
                 snapshot.code(),
