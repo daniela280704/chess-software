@@ -27,6 +27,7 @@ public class UiScreenshotCapture {
         String serverUrl = args.length > 0 ? args[0] : "http://localhost:8080";
         String wsUrl = serverUrl.replace("http://", "ws://");
         Path outDir = Path.of(args.length > 1 ? args[1] : "docs/screenshots");
+        String displayUrl = args.length > 2 ? args[2] : serverUrl;
         Files.createDirectories(outDir);
 
         ChessServicePort http1 = new HttpChessServiceAdapter(serverUrl);
@@ -72,11 +73,15 @@ public class UiScreenshotCapture {
         // Renderizar la ventana real en EDT y guardar 3 capturas PNG
         SwingUtilities.invokeAndWait(() -> {
             UiTheme.applyLookAndFeel();
-            ChessFrame frame = new ChessFrame(alice, serverUrl);
+            ChessFrame frame = new ChessFrame(alice, displayUrl);
             frame.onAuthChanged(alice.username(), alice.isAuthenticated());
             frame.setSize(1140, 740);
             frame.setLocation(-2000, -2000); // fuera de pantalla si hay entorno gráfico
             frame.setVisible(true);
+
+            // 0. Captura de la pantalla inicial de acceso (Iniciar sesión / Crear cuenta / Invitado)
+            frame.selectTab(-1);
+            layoutAndSave(frame, outDir.resolve("00-acceso-cuenta.png").toFile());
 
             // 1. Captura del Lobby con salas disponibles
             alice.refreshRooms();
