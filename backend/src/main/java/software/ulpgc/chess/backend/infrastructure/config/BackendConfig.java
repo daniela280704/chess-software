@@ -14,7 +14,7 @@ public record BackendConfig(int port, String storageType, Path dataDir) {
 
     public static BackendConfig fromArgsAndEnv(String[] args) {
         int port = parsePort(System.getenv("CHESS_PORT"), DEFAULT_PORT);
-        String storage = envOrDefault("CHESS_STORAGE", DEFAULT_STORAGE);
+        String storage = envOrDefault("CHESS_STORAGE", DEFAULT_STORAGE).toLowerCase();
         String dataDirStr = envOrDefault("CHESS_DATA_DIR", DEFAULT_DATA_DIR);
 
         if (args != null) {
@@ -50,6 +50,6 @@ public record BackendConfig(int port, String storageType, Path dataDir) {
 
     private static String envOrDefault(String key, String fallback) {
         String value = System.getenv(key);
-        return (value == null || value.isBlank()) ? fallback : value.trim().toLowerCase();
+        return (value == null || value.isBlank()) ? fallback : value.trim();
     }
 }

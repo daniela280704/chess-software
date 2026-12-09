@@ -1,0 +1,113 @@
+name: CI - Build, Test & Hexagonal Check
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'release/**'
+      - 'hotfix/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (JDK 17)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Compile and run all JUnit 5 tests
+        run: mvn -B clean verify
+
+      - name: Publish test summary
+        if: always()
+        run: |
+          echo "### Resumen de pruebas Maven (JDK 17)" >> "$GITHUB_STEP_SUMMARY"
+          for report in chess-core/target/surefire-reports/*.txt backend/target/surefire-reports/*.txt frontend/target/surefire-reports/*.txt; do
+            if [ -f "$report" ]; then
+              echo "- \`$(basename "$report")\`: $(grep -E 'Tests run:' "$report" | tail -n 1)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload Surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: '**/target/surefire-reports/**'
+          if-no-files-found: ignore
+
+  architecture-check:
+    name: Hexagonal Architecture & Repo Hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify hexagonal dependency boundaries
+        run: |
+          set -euo pipefail
+
+          check_forbidden() {
+            local label="$1"
+            local pattern="$2"
+            local path="$3"
+            if git grep -n -E "$pattern" -- "$path"; then
+              echo "::error::Violación de frontera hexagonal en $label ($path)"
+              exit 1
+            fi
+            echo "OK: $label"
+          }
+
+          check_forbidden "chess-core (dominio puro)" \
+            '^import (io\.javalin|com\.google|java\.sql|javax\.swing|java\.awt|java\.net\.http|software\.ulpgc\.chess\.(backend|frontend))' \
+            'chess-core/src/main/java/'
+
+          check_forbidden "backend.architecture (sin frameworks ni infraestructura)" \
+            '^import (io\.javalin|com\.google|java\.sql|javax\.swing|java\.awt|software\.ulpgc\.chess\.backend\.infrastructure|software\.ulpgc\.chess\.frontend)' \
+            'backend/src/main/java/software/ulpgc/chess/backend/architecture/'
+
+          check_forbidden "backend (sin dependencias de UI)" \
+            '^import (javax\.swing|java\.awt|software\.ulpgc\.chess\.frontend)' \
+            'backend/src/main/java/'
+
+          check_forbidden "frontend.architecture (sin red, Swing ni infraestructura)" \
+            '^import (java\.net\.http|com\.google|java\.sql|javax\.swing|java\.awt|software\.ulpgc\.chess\.frontend\.infrastructure|software\.ulpgc\.chess\.backend)' \
+            'frontend/src/main/java/software/ulpgc/chess/frontend/architecture/'
+
+          check_forbidden "frontend UI (sin acceso directo a red ni BD)" \
+            '^import (java\.net\.http|com\.google|java\.sql|software\.ulpgc\.chess\.frontend\.infrastructure\.adapters\.network|software\.ulpgc\.chess\.backend)' \
+            'frontend/src/main/java/software/ulpgc/chess/frontend/infrastructure/adapters/ui/'
+
+          check_forbidden "frontend (sin acceso directo a BD ni backend)" \
+            '^import (java\.sql|org\.sqlite|software\.ulpgc\.chess\.backend)' \
+            'frontend/src/main/java/'
+
+      - name: Verify no build artifacts or databases are tracked
+        run: |
+          set -euo pipefail
+          BAD_FILES=$(git ls-files | grep -E '(^|/)(\.idea|target|out|build|bin|data)/|\.(class|jar|war|zip|exe|db|sqlite|iml)$' || true)
+          if [ -n "$BAD_FILES" ]; then
+            echo "::error::Se detectaron ficheros binarios, compilados o BD rastreados en Git:"
+            echo "$BAD_FILES"
+            exit 1
+          fi
+          echo "OK: Repositorio limpio de binarios y bases de datos"
