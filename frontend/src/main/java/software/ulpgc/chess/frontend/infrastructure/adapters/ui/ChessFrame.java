@@ -10,6 +10,8 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.List;
 
 /**
@@ -51,6 +53,12 @@ public class ChessFrame extends JFrame implements ClientObserver {
         this.controller.addObserver(this);
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                controller.shutdown();
+            }
+        });
 
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
         int initialW = Math.max(760, Math.min(1180, (int) (screen.width * 0.78)));

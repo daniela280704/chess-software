@@ -6,7 +6,7 @@
 
     <groupId>software.ulpgc.chess</groupId>
     <artifactId>chess-software</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>pom</packaging>
 
     <name>Chess Software - Sistema de Salas de Ajedrez</name>
