@@ -8,38 +8,94 @@ import software.ulpgc.chess.backend.architecture.ports.RoomEventPublisher;
 import software.ulpgc.chess.backend.infrastructure.adapters.http.dto.ApiDtos;
 import software.ulpgc.chess.core.model.Room;
 
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Adaptador de salida en tiempo real sobre WebSocket (Patrón Observer).
- * Indexa sesiones por sessionId para evitar fugas entre WsConnectContext y WsCloseContext
- * y difunde actualizaciones a todos los clientes conectados a una sala.
+ * Indexa sesiones por sessionId para evitar fugas entre WsConnectContext y WsCloseContext,
+ * difunde actualizaciones de partida y notifica a los demás participantes cuando un usuario
+ * se desconecta o reconecta a la sala.
  */
 public class WebSocketRoomEventPublisher implements RoomEventPublisher {
 
+    private record RoomSession(WsContext context, String player) {}
+
     private static final Logger log = LoggerFactory.getLogger(WebSocketRoomEventPublisher.class);
     private final Gson gson = new Gson();
-    private final Map<String, Map<String, WsContext>> roomSubscribers = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, RoomSession>> roomSubscribers = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> disconnectedPlayers = new ConcurrentHashMap<>();
     private final Map<String, WsContext> lobbySubscribers = new ConcurrentHashMap<>();
 
     public void subscribeRoom(String roomId, WsContext ctx) {
-        roomSubscribers
-                .computeIfAbsent(roomId, ignored -> new ConcurrentHashMap<>())
-                .put(ctx.sessionId(), ctx);
-        log.info("[WS] Cliente {} suscrito a sala {} (total={})",
-                ctx.sessionId(), roomId, roomSubscribers.get(roomId).size());
+        subscribeRoom(roomId, null, ctx);
+    }
+
+    public void subscribeRoom(String roomId, String rawPlayer, WsContext ctx) {
+        String player = (rawPlayer == null || rawPlayer.isBlank()) ? null : rawPlayer.trim();
+        Map<String, RoomSession> sessions = roomSubscribers
+                .computeIfAbsent(roomId, ignored -> new ConcurrentHashMap<>());
+        sessions.put(ctx.sessionId(), new RoomSession(ctx, player));
+
+        log.info("[WS] Cliente {} (player={}) suscrito a sala {} (total={})",
+                ctx.sessionId(), player != null ? player : "anon", roomId, sessions.size());
+
+        if (player != null) {
+            Set<String> disconnected = disconnectedPlayers.get(roomId);
+            if (disconnected != null && disconnected.remove(normalize(player))) {
+                String payload = gson.toJson(new ApiDtos.RoomEventDto(
+                        "PLAYER_RECONNECTED",
+                        null,
+                        player,
+                        "El usuario " + player + " se ha reconectado a la sala"
+                ));
+                log.info("[WS] Publicando PLAYER_RECONNECTED de '{}' en sala {}", player, roomId);
+                broadcastRoom(sessions, payload, ctx.sessionId());
+            }
+        }
     }
 
     public void unsubscribeRoom(String roomId, WsContext ctx) {
-        Map<String, WsContext> map = roomSubscribers.get(roomId);
-        if (map != null) {
-            map.remove(ctx.sessionId());
-            if (map.isEmpty()) {
-                roomSubscribers.remove(roomId);
+        Map<String, RoomSession> sessions = roomSubscribers.get(roomId);
+        if (sessions == null) {
+            return;
+        }
+        RoomSession removed = sessions.remove(ctx.sessionId());
+        if (removed == null) {
+            return;
+        }
+
+        String player = removed.player();
+        log.info("[WS] Cliente {} (player={}) desconectado de sala {}",
+                ctx.sessionId(), player != null ? player : "anon", roomId);
+
+        if (player != null) {
+            String normalized = normalize(player);
+            boolean stillConnected = sessions.values().stream()
+                    .anyMatch(s -> s.player() != null && normalize(s.player()).equals(normalized));
+            if (!stillConnected) {
+                disconnectedPlayers
+                        .computeIfAbsent(roomId, ignored -> ConcurrentHashMap.newKeySet())
+                        .add(normalized);
+                if (!sessions.isEmpty()) {
+                    String payload = gson.toJson(new ApiDtos.RoomEventDto(
+                            "PLAYER_DISCONNECTED",
+                            null,
+                            player,
+                            "El usuario " + player + " se ha desconectado de la sala"
+                    ));
+                    log.info("[WS] Publicando PLAYER_DISCONNECTED de '{}' en sala {} para {} clientes",
+                            player, roomId, sessions.size());
+                    broadcastRoom(sessions, payload, null);
+                }
             }
         }
-        log.info("[WS] Cliente {} desconectado de sala {}", ctx.sessionId(), roomId);
+
+        if (sessions.isEmpty()) {
+            roomSubscribers.remove(roomId, sessions);
+        }
     }
 
     public void subscribeLobby(WsContext ctx) {
@@ -53,14 +109,34 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
     @Override
     public void publish(String eventType, Room room) {
         String payload = gson.toJson(new ApiDtos.RoomEventDto(eventType, ApiDtos.RoomDto.from(room)));
-        Map<String, WsContext> targets = roomSubscribers.get(room.id());
+        Map<String, RoomSession> targets = roomSubscribers.get(room.id());
         int count = targets == null ? 0 : targets.size();
         log.info("[WS] Publicando {} en sala {} para {} clientes", eventType, room.code(), count);
-        broadcast(targets, payload);
-        broadcast(lobbySubscribers, payload);
+        broadcastRoom(targets, payload, null);
+        broadcastLobby(lobbySubscribers, payload);
     }
 
-    private void broadcast(Map<String, WsContext> contexts, String payload) {
+    private void broadcastRoom(Map<String, RoomSession> sessions, String payload, String excludeSessionId) {
+        if (sessions == null || sessions.isEmpty()) return;
+        for (Map.Entry<String, RoomSession> entry : sessions.entrySet()) {
+            if (excludeSessionId != null && excludeSessionId.equals(entry.getKey())) {
+                continue;
+            }
+            WsContext ctx = entry.getValue().context();
+            try {
+                if (ctx.session.isOpen()) {
+                    ctx.send(payload);
+                } else {
+                    sessions.remove(entry.getKey());
+                }
+            } catch (Exception e) {
+                log.warn("[WS] Error enviando evento a sesión {}: {}", entry.getKey(), e.getMessage());
+                sessions.remove(entry.getKey());
+            }
+        }
+    }
+
+    private void broadcastLobby(Map<String, WsContext> contexts, String payload) {
         if (contexts == null || contexts.isEmpty()) return;
         for (Map.Entry<String, WsContext> entry : contexts.entrySet()) {
             WsContext ctx = entry.getValue();
@@ -75,5 +151,9 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                 contexts.remove(entry.getKey());
             }
         }
+    }
+
+    private static String normalize(String player) {
+        return player.trim().toLowerCase(Locale.ROOT);
     }
 }

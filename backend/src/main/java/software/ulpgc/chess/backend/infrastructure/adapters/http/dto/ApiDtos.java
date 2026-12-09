@@ -177,5 +177,9 @@ public final class ApiDtos {
         }
     }
 
-    public record RoomEventDto(String type, RoomDto room) {}
+    public record RoomEventDto(String type, RoomDto room, String player, String message) {
+        public RoomEventDto(String type, RoomDto room) {
+            this(type, room, null, null);
+        }
+    }
 }

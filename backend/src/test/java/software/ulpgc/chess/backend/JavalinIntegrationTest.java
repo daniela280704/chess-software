@@ -140,6 +140,81 @@ class JavalinIntegrationTest {
         ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
     }
 
+    @Test
+    void notifiesOpponentWhenPlayerDisconnectsAndReconnects() throws Exception {
+        HttpResponse<String> createRes = post("/api/rooms", "{\"name\":\"Presencia WS\",\"player\":\"Elena\"}");
+        JsonObject roomJson = gson.fromJson(createRes.body(), JsonObject.class);
+        String roomId = roomJson.get("id").getAsString();
+        String code = roomJson.get("code").getAsString();
+
+        post("/api/rooms/join-by-code", "{\"code\":\"" + code + "\",\"player\":\"Marcos\",\"spectator\":false}");
+
+        CompletableFuture<JsonObject> disconnectEvent = new CompletableFuture<>();
+        CompletableFuture<JsonObject> reconnectEvent = new CompletableFuture<>();
+        StringBuilder elenaBuffer = new StringBuilder();
+        String wsBase = baseUrl.replace("http://", "ws://") + "/ws/rooms/" + roomId;
+
+        WebSocket elenaWs = client.newWebSocketBuilder()
+                .buildAsync(URI.create(wsBase + "?player=Elena"), new WebSocket.Listener() {
+                    @Override
+                    public void onOpen(WebSocket webSocket) {
+                        webSocket.request(1);
+                    }
+
+                    @Override
+                    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                        elenaBuffer.append(data);
+                        if (last) {
+                            JsonObject event = gson.fromJson(elenaBuffer.toString(), JsonObject.class);
+                            elenaBuffer.setLength(0);
+                            String type = event.get("type").getAsString();
+                            if ("PLAYER_DISCONNECTED".equals(type)) {
+                                disconnectEvent.complete(event);
+                            } else if ("PLAYER_RECONNECTED".equals(type)) {
+                                reconnectEvent.complete(event);
+                            }
+                        }
+                        webSocket.request(1);
+                        return CompletableFuture.completedFuture(null);
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+
+        WebSocket marcosWs = client.newWebSocketBuilder()
+                .buildAsync(URI.create(wsBase + "?player=Marcos"), new WebSocket.Listener() {
+                    @Override
+                    public void onOpen(WebSocket webSocket) {
+                        webSocket.request(1);
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+
+        Thread.sleep(150);
+
+        // Marcos cierra su cliente -> Elena recibe PLAYER_DISCONNECTED
+        marcosWs.sendClose(WebSocket.NORMAL_CLOSURE, "client closed").get(5, TimeUnit.SECONDS);
+        JsonObject disc = disconnectEvent.get(5, TimeUnit.SECONDS);
+        assertEquals("PLAYER_DISCONNECTED", disc.get("type").getAsString());
+        assertEquals("Marcos", disc.get("player").getAsString());
+
+        // Marcos se reconecta -> Elena recibe PLAYER_RECONNECTED
+        WebSocket marcosReconnectedWs = client.newWebSocketBuilder()
+                .buildAsync(URI.create(wsBase + "?player=Marcos"), new WebSocket.Listener() {
+                    @Override
+                    public void onOpen(WebSocket webSocket) {
+                        webSocket.request(1);
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+
+        JsonObject recon = reconnectEvent.get(5, TimeUnit.SECONDS);
+        assertEquals("PLAYER_RECONNECTED", recon.get("type").getAsString());
+        assertEquals("Marcos", recon.get("player").getAsString());
+
+        elenaWs.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+        marcosReconnectedWs.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + path)).GET().build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
