@@ -13,8 +13,8 @@ import java.awt.event.ComponentEvent;
 import java.util.List;
 
 /**
- * Panel de Lobby moderno y adaptable con autenticación por cuenta/contraseña,
- * selector de control de tiempo, unión por código y tabla de salas e histórico.
+ * Panel de Lobby limpio y adaptable: crear nueva sala (con selector de control de tiempo),
+ * unirse por código de invitación y consultar salas disponibles e histórico.
  */
 public class LobbyPanel extends JPanel {
 
@@ -35,12 +35,6 @@ public class LobbyPanel extends JPanel {
 
     private final ChessClientController controller;
     private final JPanel topGrid;
-    private final UiTheme.ModernTextField userField;
-    private final JPasswordField passwordField;
-    private final JLabel authStateLabel;
-    private final UiTheme.ModernButton loginBtn;
-    private final UiTheme.ModernButton registerBtn;
-    private final UiTheme.ModernButton logoutBtn;
     private final UiTheme.ModernTextField roomNameField;
     private final JComboBox<TimeControlOption> timeControlCombo;
     private final UiTheme.ModernTextField codeField;
@@ -55,72 +49,11 @@ public class LobbyPanel extends JPanel {
         setBackground(UiTheme.BG_CANVAS);
         setBorder(new EmptyBorder(16, 18, 16, 18));
 
-        // ---- Tarjetas superiores (1x3 en pantalla ancha, 3x1 en compacta) ----
-        topGrid = new JPanel(new GridLayout(1, 3, 14, 14));
+        // ---- Tarjetas superiores (1x2 en pantalla ancha, 2x1 en compacta) ----
+        topGrid = new JPanel(new GridLayout(1, 2, 14, 14));
         topGrid.setOpaque(false);
 
-        // Tarjeta 1: Cuenta y sesión (Usuario + Contraseña + Entrar / Registrar / Salir)
-        UiTheme.RoundedPanel userCard = UiTheme.createCard("CUENTA Y SESIÓN");
-        userField = UiTheme.createTextField(controller.username(), "Usuario...");
-        passwordField = new JPasswordField();
-        passwordField.setFont(UiTheme.font(Font.PLAIN, 13));
-        passwordField.setBackground(UiTheme.BG_INPUT);
-        passwordField.setForeground(UiTheme.TEXT_PRIMARY);
-        passwordField.setCaretColor(UiTheme.TEXT_PRIMARY);
-        passwordField.setToolTipText("Contraseña (opcional en modo invitado; obligatoria para cuentas registradas)");
-        passwordField.putClientProperty("JTextField.placeholderText", "Contraseña...");
-        passwordField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE, 1, true),
-                new EmptyBorder(6, 10, 6, 10)
-        ));
-
-        authStateLabel = new JLabel("○ Modo invitado (" + controller.username() + ")");
-        authStateLabel.setFont(UiTheme.font(Font.PLAIN, 11));
-        authStateLabel.setForeground(UiTheme.TEXT_MUTED);
-
-        JPanel authInputs = new JPanel(new GridLayout(2, 1, 0, 6));
-        authInputs.setOpaque(false);
-        authInputs.add(userField);
-        authInputs.add(passwordField);
-
-        JPanel authCenter = new JPanel(new BorderLayout(0, 4));
-        authCenter.setOpaque(false);
-        authCenter.add(authInputs, BorderLayout.CENTER);
-        authCenter.add(authStateLabel, BorderLayout.SOUTH);
-
-        JPanel authButtons = new JPanel(new GridLayout(1, 3, 6, 0));
-        authButtons.setOpaque(false);
-        loginBtn = UiTheme.createButton("Entrar", UiTheme.ACCENT_INDIGO);
-        loginBtn.addActionListener(e -> {
-            String pwd = new String(passwordField.getPassword());
-            if (pwd.isBlank()) {
-                controller.setUsername(userField.getText());
-                controller.refreshRooms();
-            } else if (controller.login(userField.getText(), pwd)) {
-                passwordField.setText("");
-                controller.refreshRooms();
-            }
-        });
-        registerBtn = UiTheme.createSoftButton("Registrar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        registerBtn.addActionListener(e -> {
-            String pwd = new String(passwordField.getPassword());
-            if (controller.register(userField.getText(), pwd)) {
-                passwordField.setText("");
-                controller.refreshRooms();
-            }
-        });
-        logoutBtn = UiTheme.createSoftButton("Salir", UiTheme.BG_SUBCARD, UiTheme.ACCENT_ROSE);
-        logoutBtn.setEnabled(false);
-        logoutBtn.addActionListener(e -> controller.dispatch(controller::logout));
-
-        authButtons.add(loginBtn);
-        authButtons.add(registerBtn);
-        authButtons.add(logoutBtn);
-
-        userCard.add(authCenter, BorderLayout.CENTER);
-        userCard.add(authButtons, BorderLayout.SOUTH);
-
-        // Tarjeta 2: Crear sala + Control de tiempo
+        // Tarjeta 1: Crear sala + Control de tiempo
         UiTheme.RoundedPanel createCard = UiTheme.createCard("CREAR NUEVA SALA");
         roomNameField = UiTheme.createTextField("Partida IS2", "Nombre de la sala...");
         timeControlCombo = new JComboBox<>(TIME_CONTROLS);
@@ -128,14 +61,13 @@ public class LobbyPanel extends JPanel {
         timeControlCombo.setBackground(UiTheme.BG_INPUT);
         timeControlCombo.setForeground(UiTheme.TEXT_PRIMARY);
 
-        JPanel createInputs = new JPanel(new GridLayout(2, 1, 0, 6));
+        JPanel createInputs = new JPanel(new GridLayout(1, 2, 10, 0));
         createInputs.setOpaque(false);
         createInputs.add(roomNameField);
         createInputs.add(timeControlCombo);
 
         UiTheme.ModernButton createBtn = UiTheme.createButton("+ Crear Sala", UiTheme.ACCENT_EMERALD);
         createBtn.addActionListener(e -> {
-            syncGuestUsernameIfNeeded();
             TimeControlOption tc = (TimeControlOption) timeControlCombo.getSelectedItem();
             long initialSec = tc != null ? tc.initialSeconds() : 600;
             long incSec = tc != null ? tc.incrementSeconds() : 0;
@@ -144,27 +76,22 @@ public class LobbyPanel extends JPanel {
         createCard.add(createInputs, BorderLayout.CENTER);
         createCard.add(createBtn, BorderLayout.SOUTH);
 
-        // Tarjeta 3: Unirse por código
+        // Tarjeta 2: Unirse por código
         UiTheme.RoundedPanel codeCard = UiTheme.createCard("UNIRSE POR CÓDIGO");
         codeField = UiTheme.createTextField("", "Código de 6 caracteres (ej. FJ3ETY)");
         JPanel codeButtons = new JPanel(new GridLayout(1, 2, 8, 0));
         codeButtons.setOpaque(false);
         UiTheme.ModernButton joinCodeBtn = UiTheme.createButton("Jugar", UiTheme.ACCENT_INDIGO);
-        joinCodeBtn.addActionListener(e -> {
-            syncGuestUsernameIfNeeded();
-            controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), false));
-        });
+        joinCodeBtn.addActionListener(e ->
+                controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), false)));
         UiTheme.ModernButton spectateCodeBtn = UiTheme.createButton("Espectar", UiTheme.ACCENT_VIOLET);
-        spectateCodeBtn.addActionListener(e -> {
-            syncGuestUsernameIfNeeded();
-            controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), true));
-        });
+        spectateCodeBtn.addActionListener(e ->
+                controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), true)));
         codeButtons.add(joinCodeBtn);
         codeButtons.add(spectateCodeBtn);
         codeCard.add(codeField, BorderLayout.CENTER);
         codeCard.add(codeButtons, BorderLayout.SOUTH);
 
-        topGrid.add(userCard);
         topGrid.add(createCard);
         topGrid.add(codeCard);
         add(topGrid, BorderLayout.NORTH);
@@ -213,16 +140,12 @@ public class LobbyPanel extends JPanel {
         refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
 
         UiTheme.ModernButton joinSelectedBtn = UiTheme.createButton("Entrar a jugar", UiTheme.ACCENT_INDIGO);
-        joinSelectedBtn.addActionListener(e -> withSelectedRoom(room -> {
-            syncGuestUsernameIfNeeded();
-            controller.dispatch(() -> controller.joinRoom(room.id(), false));
-        }));
+        joinSelectedBtn.addActionListener(e -> withSelectedRoom(room ->
+                controller.dispatch(() -> controller.joinRoom(room.id(), false))));
 
         UiTheme.ModernButton spectateSelectedBtn = UiTheme.createButton("Espectar", UiTheme.ACCENT_VIOLET);
-        spectateSelectedBtn.addActionListener(e -> withSelectedRoom(room -> {
-            syncGuestUsernameIfNeeded();
-            controller.dispatch(() -> controller.joinRoom(room.id(), true));
-        }));
+        spectateSelectedBtn.addActionListener(e -> withSelectedRoom(room ->
+                controller.dispatch(() -> controller.joinRoom(room.id(), true))));
 
         UiTheme.ModernButton replaySelectedBtn = UiTheme.createButton("Histórico / Replay", UiTheme.ACCENT_AMBER);
         replaySelectedBtn.addActionListener(e -> withSelectedRoom(room ->
@@ -239,35 +162,17 @@ public class LobbyPanel extends JPanel {
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                boolean shouldBeCompact = getWidth() > 0 && getWidth() < 760;
+                boolean shouldBeCompact = getWidth() > 0 && getWidth() < 720;
                 if (shouldBeCompact != compactMode) {
                     compactMode = shouldBeCompact;
                     topGrid.setLayout(compactMode
-                            ? new GridLayout(3, 1, 10, 10)
-                            : new GridLayout(1, 3, 14, 14));
+                            ? new GridLayout(2, 1, 10, 10)
+                            : new GridLayout(1, 2, 14, 14));
                     revalidate();
                     repaint();
                 }
             }
         });
-    }
-
-    private void syncGuestUsernameIfNeeded() {
-        if (!controller.isAuthenticated()) {
-            controller.setUsername(userField.getText());
-        }
-    }
-
-    public void updateAuthState(String username, boolean authenticated) {
-        userField.setText(username);
-        logoutBtn.setEnabled(authenticated);
-        if (authenticated) {
-            authStateLabel.setText("● Sesión autenticada (" + username + ")");
-            authStateLabel.setForeground(UiTheme.ACCENT_EMERALD);
-        } else {
-            authStateLabel.setText("○ Modo invitado (" + username + ")");
-            authStateLabel.setForeground(UiTheme.TEXT_MUTED);
-        }
     }
 
     public void updateRooms(List<RoomView> rooms) {

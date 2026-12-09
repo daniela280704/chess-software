@@ -28,7 +28,6 @@ public class FrontendMain {
             UiTheme.applyLookAndFeel();
             ChessFrame frame = new ChessFrame(controller, config.serverUrl());
             frame.setVisible(true);
-            controller.refreshRooms();
         });
     }
 }
