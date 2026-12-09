@@ -84,6 +84,7 @@ public class UiScreenshotCapture {
             frame.onActiveRoomUpdated(alice.activeRoom());
             alice.selectSquare(Square.of("f1"));
             frame.onSelectionChanged();
+            frame.onStatusMessage("Conectado en tiempo real (WebSocket) — Marcos jugó Qd5-a5", false);
             frame.selectTab(1);
             layoutAndSave(frame, outDir.resolve("02-tablero-partida.png").toFile());
 
