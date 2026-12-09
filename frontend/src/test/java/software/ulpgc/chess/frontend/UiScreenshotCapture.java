@@ -37,8 +37,12 @@ public class UiScreenshotCapture {
         ChessClientController alice = new ChessClientController(http1, ws1, "Elena");
         ChessClientController bob = new ChessClientController(http2, ws2, "Marcos");
 
-        // Preparar dos salas reales en el backend (una en curso y otra en espera)
-        alice.createRoom("Copa Primavera ULPGC");
+        // Autenticar cuentas reales con PBKDF2 + Bearer token
+        alice.register("Elena", "ajedrez2026");
+        bob.register("Marcos", "ajedrez2026");
+
+        // Preparar dos salas reales en el backend (una en curso 10+0 y otra en espera 5+0)
+        alice.createRoom("Copa Primavera ULPGC", 600L, 0L);
         String room1Code = alice.activeRoom().code();
         bob.joinRoomByCode(room1Code, false);
 
@@ -63,12 +67,13 @@ public class UiScreenshotCapture {
         bob.makeMove("d5", "a5", null);
 
         // Segunda sala abierta para enriquecer la tabla del lobby
-        http1.createRoom("Partida Rápida IS2", "Laura");
+        new HttpChessServiceAdapter(serverUrl).createRoom("Partida Rápida IS2", "Laura", 300L, 0L);
 
         // Renderizar la ventana real en EDT y guardar 3 capturas PNG
         SwingUtilities.invokeAndWait(() -> {
             UiTheme.applyLookAndFeel();
             ChessFrame frame = new ChessFrame(alice, serverUrl);
+            frame.onAuthChanged(alice.username(), alice.isAuthenticated());
             frame.setSize(1140, 740);
             frame.setLocation(-2000, -2000); // fuera de pantalla si hay entorno gráfico
             frame.setVisible(true);

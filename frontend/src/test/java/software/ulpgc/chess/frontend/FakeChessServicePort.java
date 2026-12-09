@@ -1,9 +1,11 @@
 package software.ulpgc.chess.frontend;
 
+import software.ulpgc.chess.core.domain.DrawDetector;
 import software.ulpgc.chess.core.domain.MaterialEvaluator;
 import software.ulpgc.chess.core.domain.MoveValidator;
 import software.ulpgc.chess.core.domain.ValidationResult;
 import software.ulpgc.chess.core.model.*;
+import software.ulpgc.chess.core.model.board.Color;
 import software.ulpgc.chess.core.model.board.Piece;
 import software.ulpgc.chess.core.model.board.Square;
 import software.ulpgc.chess.frontend.architecture.model.FrontendModels.*;
@@ -20,8 +22,37 @@ import java.util.*;
 public class FakeChessServicePort implements ChessServicePort {
 
     private final Map<String, Room> rooms = new LinkedHashMap<>();
+    private final Map<String, String> users = new LinkedHashMap<>();
     private final MoveValidator validator = MoveValidator.standard();
+    private String authToken;
     private int seq = 1;
+
+    @Override
+    public AuthSessionView register(String username, String password) {
+        if (users.containsKey(username)) {
+            throw new BackendApiException(409, "USER_ALREADY_EXISTS", "Usuario ya existe");
+        }
+        users.put(username, password);
+        return new AuthSessionView(username, "fake-token-" + username);
+    }
+
+    @Override
+    public AuthSessionView login(String username, String password) {
+        String stored = users.get(username);
+        if (stored == null || !stored.equals(password)) {
+            throw new BackendApiException(401, "UNAUTHORIZED", "Credenciales incorrectas");
+        }
+        return new AuthSessionView(username, "fake-token-" + username);
+    }
+
+    @Override
+    public void setAuthToken(String token) {
+        this.authToken = token;
+    }
+
+    public String currentAuthToken() {
+        return authToken;
+    }
 
     @Override
     public List<RoomView> listRooms() {
@@ -29,10 +60,12 @@ public class FakeChessServicePort implements ChessServicePort {
     }
 
     @Override
-    public RoomView createRoom(String roomName, String player) {
+    public RoomView createRoom(String roomName, String player, Long initialTimeSeconds, Long incrementSeconds) {
         String id = "room-" + seq;
         String code = "CODE0" + seq++;
-        Room room = Room.create(id, code, roomName, Player.of(player));
+        long initial = initialTimeSeconds != null ? initialTimeSeconds : Game.DEFAULT_INITIAL_TIME_SECONDS;
+        long inc = incrementSeconds != null ? incrementSeconds : 0L;
+        Room room = Room.create(id, code, roomName, Player.of(player), initial, inc);
         rooms.put(id, room);
         return toView(room);
     }
@@ -66,13 +99,28 @@ public class FakeChessServicePort implements ChessServicePort {
     public RoomView makeMove(String roomId, String player, String from, String to, String promotion) {
         Room room = requireRoom(roomId);
         Position pos = room.game().currentPosition();
-        Move move = Move.of(from, to, null, player);
+        Piece promo = (promotion != null && !promotion.isBlank())
+                ? Piece.of(pos.sideToMove(), promotion.trim().charAt(0))
+                : null;
+        Move move = Move.of(from, to, promo, player);
         ValidationResult res = validator.validate(pos, move);
         if (!res.valid()) {
             throw new BackendApiException(400, "INVALID_MOVE", res.reason());
         }
         room.game().appendMove(move);
-        room.game().setStatus(validator.evaluateStatus(pos.apply(move)));
+        room.game().clearDrawOffer();
+        GameStatus next = validator.evaluateStatus(pos.apply(move));
+        if (next == GameStatus.CHECKMATE || next == GameStatus.STALEMATE) {
+            room.game().setStatus(next);
+        } else {
+            Optional<String> draw = DrawDetector.detectDrawReason(room.game());
+            if (draw.isPresent()) {
+                room.game().setStatus(GameStatus.DRAW);
+                room.game().setResultReason(draw.get());
+            } else {
+                room.game().setStatus(next);
+            }
+        }
         return toView(room);
     }
 
@@ -83,7 +131,9 @@ public class FakeChessServicePort implements ChessServicePort {
         int ply = 0;
         for (Position p : room.game()) {
             Move m = ply == 0 ? null : room.game().moves().get(ply - 1);
-            MoveView mv = m == null ? null : new MoveView(ply, m.from().value(), m.to().value(), null, m.player(), m.notation(), m.playedAt().toString());
+            MoveView mv = m == null ? null : new MoveView(ply, m.from().value(), m.to().value(),
+                    m.promotion() != null ? String.valueOf(m.promotion().symbol()) : null,
+                    m.player(), m.notation(), m.playedAt().toString());
             MaterialEvaluator.MaterialSummary mat = MaterialEvaluator.evaluate(p.board());
             steps.add(new ReplayStepView(ply, mv, p.sideToMove().name(), p.board().toSymbolMap(), toMaterialView(mat)));
             ply++;
@@ -92,7 +142,7 @@ public class FakeChessServicePort implements ChessServicePort {
                 room.id(), room.code(), room.name(),
                 room.whitePlayer().username(),
                 room.blackPlayer().map(Player::username).orElse(null),
-                room.game().status().name(), room.game().winner(),
+                room.game().status().name(), room.game().winner(), room.game().resultReason(),
                 room.game().moves().size(), steps
         );
     }
@@ -100,10 +150,29 @@ public class FakeChessServicePort implements ChessServicePort {
     @Override
     public RoomView resign(String roomId, String player) {
         Room room = requireRoom(roomId);
+        room.game().clearDrawOffer();
         room.game().setStatus(GameStatus.RESIGNED);
         room.game().setWinner(room.whitePlayer().username().equalsIgnoreCase(player)
                 ? room.blackPlayer().map(Player::username).orElse(null)
                 : room.whitePlayer().username());
+        return toView(room);
+    }
+
+    @Override
+    public RoomView offerDraw(String roomId, String player) {
+        Room room = requireRoom(roomId);
+        room.game().offerDraw(player);
+        return toView(room);
+    }
+
+    @Override
+    public RoomView respondDraw(String roomId, String player, boolean accept) {
+        Room room = requireRoom(roomId);
+        room.game().clearDrawOffer();
+        if (accept) {
+            room.game().setStatus(GameStatus.DRAW);
+            room.game().setResultReason("Tablas por acuerdo mutuo");
+        }
         return toView(room);
     }
 
@@ -121,20 +190,31 @@ public class FakeChessServicePort implements ChessServicePort {
     }
 
     private RoomView toView(Room room) {
-        Position pos = room.game().currentPosition();
+        Game game = room.game();
+        Position pos = game.currentPosition();
         List<MoveView> moveViews = new ArrayList<>();
-        for (int i = 0; i < room.game().moves().size(); i++) {
-            Move m = room.game().moves().get(i);
-            moveViews.add(new MoveView(i + 1, m.from().value(), m.to().value(), null, m.player(), m.notation(), m.playedAt().toString()));
+        for (int i = 0; i < game.moves().size(); i++) {
+            Move m = game.moves().get(i);
+            moveViews.add(new MoveView(i + 1, m.from().value(), m.to().value(),
+                    m.promotion() != null ? String.valueOf(m.promotion().symbol()) : null,
+                    m.player(), m.notation(), m.playedAt().toString()));
         }
+        Instant now = Instant.now();
         return new RoomView(
                 room.id(), room.code(), room.name(),
                 room.whitePlayer().username(),
                 room.blackPlayer().map(Player::username).orElse(null),
                 room.spectators().stream().map(Player::username).toList(),
-                room.game().status().name(),
+                game.status().name(),
                 pos.sideToMove().name(),
-                room.game().winner(),
+                game.winner(),
+                game.resultReason(),
+                game.drawOfferedBy(),
+                game.initialTimeSeconds(),
+                game.incrementSeconds(),
+                game.effectiveRemainingMillis(Color.White, now),
+                game.effectiveRemainingMillis(Color.Black, now),
+                game.lastTurnStartedAt() != null ? game.lastTurnStartedAt().toString() : null,
                 pos.board().toSymbolMap(),
                 moveViews,
                 toMaterialView(MaterialEvaluator.evaluate(pos.board())),
