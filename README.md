@@ -151,7 +151,7 @@ chess-software/
             ├── FrontendMain.java     # Composition Root del frontend
             └── adapters/
                 ├── network/          # HttpChessServiceAdapter, WebSocketRealtimeAdapter
-                └── ui/               # ChessFrame, BoardPanel, LobbyPanel, HistoryReplayPanel, ChatPanel, UiTheme
+                └── ui/               # ChessFrame, AuthPanel, LobbyPanel, BoardPanel, HistoryReplayPanel, ChatPanel, UiTheme
 ```
 
 ---
@@ -379,6 +379,9 @@ Dentro del alcance del proyecto y conectando directamente con los patrones y fun
 ## 13. Capturas obligatorias
 
 Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real conectada por HTTP + WebSocket a una instancia real del backend Javalin con persistencia SQLite:
+
+### 13.0. Pantalla inicial de acceso (Iniciar sesión, Crear cuenta o Invitado)
+![Acceso y autenticación](docs/screenshots/00-acceso-cuenta.png)
 
 ### 13.1. Lobby, creación de salas y unión por código
 ![Lobby y salas disponibles](docs/screenshots/01-lobby-salas.png)

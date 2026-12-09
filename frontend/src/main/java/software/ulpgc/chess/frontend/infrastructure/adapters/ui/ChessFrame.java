@@ -16,20 +16,27 @@ import java.util.List;
 
 /**
  * Ventana principal moderna y completamente responsiva.
- * Incluye reloj en tiempo real, selector interactivo de coronación (Dama/Torre/Alfil/Caballo),
- * ofertas de tablas por acuerdo mutuo y navegación tipo píldora.
+ * Empieza en la pantalla de acceso (Iniciar sesión / Registrarse / Invitado) y,
+ * tras entrar, muestra el Lobby y la vista de partida con reloj en vivo,
+ * selector interactivo de coronación y tablas por acuerdo.
  */
 public class ChessFrame extends JFrame implements ClientObserver {
 
+    private static final String CARD_AUTH = "AUTH";
     private static final String CARD_LOBBY = "LOBBY";
     private static final String CARD_GAME = "GAME";
 
     private final ChessClientController controller;
     private final CardLayout cardLayout;
     private final JPanel contentCards;
+    private final JPanel navWrap;
+    private final JPanel infoRow;
     private final UiTheme.ModernButton navLobbyBtn;
     private final UiTheme.ModernButton navGameBtn;
+    private final UiTheme.PillBadge userSessionBadge;
+    private final UiTheme.ModernButton signOutBtn;
 
+    private final AuthPanel authPanel;
     private final LobbyPanel lobbyPanel;
     private final BoardPanel boardPanel;
     private final HistoryReplayPanel historyReplayPanel;
@@ -52,11 +59,11 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private final Timer clockUiTimer;
     private long lastRoomSyncEpochMs = System.currentTimeMillis();
 
-    private String currentCard = CARD_LOBBY;
+    private String currentCard = CARD_AUTH;
     private boolean verticalLayout = false;
 
     public ChessFrame(ChessClientController controller, String serverUrl) {
-        super("Chess Software — Sistema de Salas de Ajedrez (" + controller.username() + ")");
+        super("Chess Software — Sistema de Salas de Ajedrez");
         this.controller = controller;
         this.controller.addObserver(this);
         this.controller.setPromotionChooser(this::promptPromotionChoice);
@@ -87,7 +94,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
                 new EmptyBorder(11, 18, 11, 18)
         ));
 
-        // Fila 1: Marca + Navegación moderna tipo píldora + Servidor
+        // Fila 1: Marca + Navegación moderna tipo píldora + Cuenta/Servidor
         JPanel topRow = new JPanel(new BorderLayout(12, 0));
         topRow.setOpaque(false);
 
@@ -109,20 +116,36 @@ public class ChessFrame extends JFrame implements ClientObserver {
         navSwitch.add(navLobbyBtn);
         navSwitch.add(navGameBtn);
 
-        JPanel navWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        navWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         navWrap.setOpaque(false);
         navWrap.add(navSwitch);
+
+        JPanel rightTop = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightTop.setOpaque(false);
+
+        userSessionBadge = UiTheme.createBadge(" ", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        userSessionBadge.setVisible(false);
+
+        signOutBtn = UiTheme.createSoftButton("Cerrar sesión", UiTheme.BG_SUBCARD, UiTheme.ACCENT_ROSE);
+        signOutBtn.setBorder(new EmptyBorder(5, 11, 5, 11));
+        signOutBtn.setFont(UiTheme.font(Font.BOLD, 11));
+        signOutBtn.setVisible(false);
+        signOutBtn.addActionListener(e -> handleSignOut());
 
         JLabel serverLabel = new JLabel(serverUrl.replace("http://", ""));
         serverLabel.setForeground(UiTheme.TEXT_MUTED);
         serverLabel.setFont(UiTheme.font(Font.PLAIN, 12));
 
+        rightTop.add(userSessionBadge);
+        rightTop.add(signOutBtn);
+        rightTop.add(serverLabel);
+
         topRow.add(brand, BorderLayout.WEST);
         topRow.add(navWrap, BorderLayout.CENTER);
-        topRow.add(serverLabel, BorderLayout.EAST);
+        topRow.add(rightTop, BorderLayout.EAST);
 
         // Fila 2: Contexto de sala activa + Relojes + Insignia de turno
-        JPanel infoRow = new JPanel(new BorderLayout(10, 0));
+        infoRow = new JPanel(new BorderLayout(10, 0));
         infoRow.setOpaque(false);
 
         headerRoomLabel = new JLabel("Sin sala activa — Crea una sala nueva o únete por código");
@@ -156,6 +179,11 @@ public class ChessFrame extends JFrame implements ClientObserver {
         contentCards = new JPanel(cardLayout);
         contentCards.setBackground(UiTheme.BG_CANVAS);
 
+        authPanel = new AuthPanel(controller, () -> {
+            updateUserBadge(controller.username(), controller.isAuthenticated());
+            showCard(CARD_LOBBY);
+            controller.refreshRooms();
+        });
         lobbyPanel = new LobbyPanel(controller);
 
         // Vista de partida
@@ -233,12 +261,13 @@ public class ChessFrame extends JFrame implements ClientObserver {
             }
         });
 
+        contentCards.add(authPanel, CARD_AUTH);
         contentCards.add(lobbyPanel, CARD_LOBBY);
         contentCards.add(gamePanel, CARD_GAME);
         add(contentCards, BorderLayout.CENTER);
 
         // ---- Barra de estado inferior limpia ----
-        statusBarLabel = new JLabel("●  Listo.");
+        statusBarLabel = new JLabel("●  Inicia sesión, crea una cuenta o entra como invitado.");
         statusBarLabel.setOpaque(true);
         statusBarLabel.setBackground(UiTheme.BG_HEADER);
         statusBarLabel.setForeground(UiTheme.STATUS_OK);
@@ -252,7 +281,33 @@ public class ChessFrame extends JFrame implements ClientObserver {
         clockUiTimer = new Timer(250, e -> refreshClockBadges());
         clockUiTimer.start();
 
-        showCard(CARD_LOBBY);
+        showCard(CARD_AUTH);
+    }
+
+    private void handleSignOut() {
+        if (controller.activeRoom() != null) {
+            controller.leaveRoom();
+        }
+        String previousUser = controller.username();
+        controller.logout();
+        authPanel.resetForLogin(previousUser);
+        showCard(CARD_AUTH);
+    }
+
+    private void updateUserBadge(String username, boolean authenticated) {
+        if (authenticated) {
+            userSessionBadge.setText("● " + username);
+            userSessionBadge.setPillStyle(new Color(225, 245, 234), UiTheme.ACCENT_EMERALD);
+            signOutBtn.setText("Cerrar sesión");
+        } else {
+            userSessionBadge.setText("○ " + username + " (Invitado)");
+            userSessionBadge.setPillStyle(UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+            signOutBtn.setText("Cambiar cuenta");
+        }
+        setTitle("Chess Software — " + username
+                + (controller.activeRoom() != null
+                ? " | Sala " + controller.activeRoom().code() + " (" + controller.activeRoom().name() + ")"
+                : ""));
     }
 
     private String promptPromotionChoice(software.ulpgc.chess.core.model.board.Color color) {
@@ -279,15 +334,31 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private void showCard(String card) {
         this.currentCard = card;
         cardLayout.show(contentCards, card);
+        boolean isAuth = CARD_AUTH.equals(card);
         boolean isLobby = CARD_LOBBY.equals(card);
-        navLobbyBtn.setButtonColors(isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
-                isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
-        navGameBtn.setButtonColors(!isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
-                !isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
+
+        navWrap.setVisible(!isAuth);
+        infoRow.setVisible(!isAuth);
+        userSessionBadge.setVisible(!isAuth);
+        signOutBtn.setVisible(!isAuth);
+
+        if (!isAuth) {
+            updateUserBadge(controller.username(), controller.isAuthenticated());
+            navLobbyBtn.setButtonColors(isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
+                    isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
+            navGameBtn.setButtonColors(!isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
+                    !isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
+        } else {
+            setTitle("Chess Software — Acceso");
+        }
     }
 
     public void selectTab(int index) {
-        showCard(index == 0 ? CARD_LOBBY : CARD_GAME);
+        if (index < 0) {
+            showCard(CARD_AUTH);
+        } else {
+            showCard(index == 0 ? CARD_LOBBY : CARD_GAME);
+        }
     }
 
     private void applyResponsiveGameLayout(int width, int height) {
@@ -321,12 +392,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
     @Override
     public void onAuthChanged(String username, boolean authenticated) {
-        runOnEdt(() -> {
-            lobbyPanel.updateAuthState(username, authenticated);
-            RoomView room = controller.activeRoom();
-            setTitle("Chess Software — " + username
-                    + (room != null ? " | Sala " + room.code() + " (" + room.name() + ")" : ""));
-        });
+        runOnEdt(() -> updateUserBadge(username, authenticated));
     }
 
     @Override
@@ -338,8 +404,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     public void onActiveRoomUpdated(RoomView room) {
         this.lastRoomSyncEpochMs = System.currentTimeMillis();
         runOnEdt(() -> {
-            setTitle("Chess Software — " + controller.username()
-                    + (room != null ? " | Sala " + room.code() + " (" + room.name() + ")" : ""));
+            updateUserBadge(controller.username(), controller.isAuthenticated());
             if (room == null) {
                 headerRoomLabel.setText("Sin sala activa — Crea una sala nueva o únete por código");
                 headerTurnBadge.setVisible(false);
@@ -504,6 +569,9 @@ public class ChessFrame extends JFrame implements ClientObserver {
         runOnEdt(() -> {
             statusBarLabel.setText((isError ? "▲  " : "●  ") + message);
             statusBarLabel.setForeground(isError ? UiTheme.STATUS_ERR : UiTheme.STATUS_OK);
+            if (isError && CARD_AUTH.equals(currentCard)) {
+                authPanel.showInlineError(message);
+            }
         });
     }
 
