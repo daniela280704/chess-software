@@ -149,4 +149,65 @@ class ChessClientControllerTest {
         whiteClient.shutdown();
         assertTrue(unsubscribed.get());
     }
+
+    @Test
+    void supportsAuthDrawOffersAndUnderpromotionChooser() {
+        FakeChessServicePort fakeBackend = new FakeChessServicePort();
+        ChessClientController whiteClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Invitado");
+        ChessClientController blackClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Rival");
+
+        // 1. Registro, token Bearer y logout/login
+        assertTrue(whiteClient.register("ElenaPro", "pass1234"));
+        assertTrue(whiteClient.isAuthenticated());
+        assertEquals("ElenaPro", whiteClient.username());
+        assertNotNull(fakeBackend.currentAuthToken());
+
+        whiteClient.logout();
+        assertFalse(whiteClient.isAuthenticated());
+        assertNull(fakeBackend.currentAuthToken());
+        assertTrue(whiteClient.login("ElenaPro", "pass1234"));
+        assertTrue(whiteClient.isAuthenticated());
+
+        // 2. Subcoronación a Caballo (N) mediante el puerto PromotionChooser
+        AtomicBoolean chooserCalled = new AtomicBoolean(false);
+        whiteClient.setPromotionChooser(color -> {
+            chooserCalled.set(true);
+            return "N";
+        });
+
+        whiteClient.createRoom("Subcoronación", 300L, 2L);
+        String code = whiteClient.activeRoom().code();
+        blackClient.joinRoomByCode(code, false);
+
+        // Secuencia legal para llevar el peón blanco de a2 hasta b8 (capturando torre negra en b8 o a8)
+        String[][] prep = {
+                {"a2", "a4"}, {"b7", "b5"},
+                {"a4", "b5"}, {"g8", "f6"},
+                {"b5", "b6"}, {"f6", "g8"},
+                {"b6", "b7"}, {"g8", "f6"}
+        };
+        for (int i = 0; i < prep.length; i++) {
+            if (i % 2 == 0) {
+                whiteClient.refreshActiveRoom();
+                whiteClient.makeMove(prep[i][0], prep[i][1], null);
+            } else {
+                blackClient.refreshActiveRoom();
+                blackClient.makeMove(prep[i][0], prep[i][1], null);
+            }
+        }
+
+        // Elena selecciona b7 -> a8 (captura torre y corona a Caballo vía PromotionChooser)
+        whiteClient.refreshActiveRoom();
+        whiteClient.selectSquare(Square.of("b7"));
+        whiteClient.selectSquare(Square.of("a8"));
+        assertTrue(chooserCalled.get());
+        assertEquals(Piece.WhiteKnight, whiteClient.displayedBoard().pieceAt(Square.of("a8")).orElseThrow());
+
+        // 3. Oferta y aceptación de tablas
+        whiteClient.offerDraw();
+        assertEquals("ElenaPro", whiteClient.activeRoom().drawOfferedBy());
+        blackClient.refreshActiveRoom();
+        blackClient.respondDraw(true);
+        assertEquals("DRAW", blackClient.activeRoom().status());
+    }
 }

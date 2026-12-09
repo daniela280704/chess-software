@@ -12,12 +12,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 
 /**
  * Adaptador de salida en tiempo real sobre WebSocket (Patrón Observer).
- * Indexa sesiones por sessionId para evitar fugas entre WsConnectContext y WsCloseContext,
- * difunde actualizaciones de partida y notifica a los demás participantes cuando un usuario
- * se desconecta o reconecta a la sala.
+ * Indexa sesiones por sessionId, difunde actualizaciones de partida, notifica desconexiones
+ * y reconexiones, y programa la victoria automática por abandono si un jugador no reconecta
+ * dentro del periodo de gracia configurado.
  */
 public class WebSocketRoomEventPublisher implements RoomEventPublisher {
 
@@ -27,7 +32,34 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
     private final Gson gson = new Gson();
     private final Map<String, Map<String, RoomSession>> roomSubscribers = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> disconnectedPlayers = new ConcurrentHashMap<>();
+    private final Map<String, ScheduledFuture<?>> pendingAbandonTasks = new ConcurrentHashMap<>();
     private final Map<String, WsContext> lobbySubscribers = new ConcurrentHashMap<>();
+
+    private final long disconnectTimeoutSeconds;
+    private final ScheduledExecutorService abandonScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "chess-abandon-timer");
+        t.setDaemon(true);
+        return t;
+    });
+    private volatile BiConsumer<String, String> onAbandonTimeout;
+
+    public WebSocketRoomEventPublisher() {
+        this(60L);
+    }
+
+    public WebSocketRoomEventPublisher(long disconnectTimeoutSeconds) {
+        this.disconnectTimeoutSeconds = Math.max(1L, disconnectTimeoutSeconds);
+    }
+
+    public void setOnAbandonTimeout(BiConsumer<String, String> onAbandonTimeout) {
+        this.onAbandonTimeout = onAbandonTimeout;
+    }
+
+    public void shutdown() {
+        pendingAbandonTasks.values().forEach(f -> f.cancel(false));
+        pendingAbandonTasks.clear();
+        abandonScheduler.shutdownNow();
+    }
 
     public void subscribeRoom(String roomId, WsContext ctx) {
         subscribeRoom(roomId, null, ctx);
@@ -43,8 +75,10 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                 ctx.sessionId(), player != null ? player : "anon", roomId, sessions.size());
 
         if (player != null) {
+            String normalized = normalize(player);
+            cancelAbandonTimer(roomId, normalized);
             Set<String> disconnected = disconnectedPlayers.get(roomId);
-            if (disconnected != null && disconnected.remove(normalize(player))) {
+            if (disconnected != null && disconnected.remove(normalized)) {
                 String payload = gson.toJson(new ApiDtos.RoomEventDto(
                         "PLAYER_RECONNECTED",
                         null,
@@ -84,18 +118,51 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                             "PLAYER_DISCONNECTED",
                             null,
                             player,
-                            "El usuario " + player + " se ha desconectado de la sala"
+                            "El usuario " + player + " se ha desconectado (abandono en " + disconnectTimeoutSeconds + "s si no reconecta)"
                     ));
                     log.info("[WS] Publicando PLAYER_DISCONNECTED de '{}' en sala {} para {} clientes",
                             player, roomId, sessions.size());
                     broadcastRoom(sessions, payload, null);
                 }
+                scheduleAbandonTimer(roomId, player, normalized);
             }
         }
 
         if (sessions.isEmpty()) {
             roomSubscribers.remove(roomId, sessions);
         }
+    }
+
+    private void scheduleAbandonTimer(String roomId, String displayPlayer, String normalizedPlayer) {
+        BiConsumer<String, String> callback = this.onAbandonTimeout;
+        if (callback == null || abandonScheduler.isShutdown()) {
+            return;
+        }
+        String key = abandonKey(roomId, normalizedPlayer);
+        cancelAbandonTimer(roomId, normalizedPlayer);
+        ScheduledFuture<?> future = abandonScheduler.schedule(() -> {
+            pendingAbandonTasks.remove(key);
+            Set<String> disconnected = disconnectedPlayers.get(roomId);
+            if (disconnected != null && disconnected.contains(normalizedPlayer)) {
+                try {
+                    callback.accept(roomId, displayPlayer);
+                } catch (Exception e) {
+                    log.warn("[WS] Error ejecutando abandono automático en sala {}: {}", roomId, e.getMessage());
+                }
+            }
+        }, disconnectTimeoutSeconds, TimeUnit.SECONDS);
+        pendingAbandonTasks.put(key, future);
+    }
+
+    private void cancelAbandonTimer(String roomId, String normalizedPlayer) {
+        ScheduledFuture<?> existing = pendingAbandonTasks.remove(abandonKey(roomId, normalizedPlayer));
+        if (existing != null) {
+            existing.cancel(false);
+        }
+    }
+
+    private static String abandonKey(String roomId, String normalizedPlayer) {
+        return roomId + "::" + normalizedPlayer;
     }
 
     public void subscribeLobby(WsContext ctx) {

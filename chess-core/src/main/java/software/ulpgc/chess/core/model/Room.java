@@ -47,8 +47,20 @@ public class Room {
     }
 
     public static Room create(String id, String code, String name, Player creator) {
+        return create(id, code, name, creator, Game.DEFAULT_INITIAL_TIME_SECONDS, Game.DEFAULT_INCREMENT_SECONDS);
+    }
+
+    public static Room create(
+            String id,
+            String code,
+            String name,
+            Player creator,
+            long initialTimeSeconds,
+            long incrementSeconds
+    ) {
         Instant now = Instant.now();
-        return new Room(id, code, name, creator, null, List.of(), new Game(), List.of(), now, now);
+        return new Room(id, code, name, creator, null, List.of(),
+                new Game(initialTimeSeconds, incrementSeconds), List.of(), now, now);
     }
 
     public String id() {
@@ -103,6 +115,7 @@ public class Room {
         this.blackPlayer = Objects.requireNonNull(player);
         if (game.status() == GameStatus.WAITING) {
             game.setStatus(GameStatus.IN_PROGRESS);
+            game.startClockIfNeeded(Instant.now());
         }
         touch();
     }

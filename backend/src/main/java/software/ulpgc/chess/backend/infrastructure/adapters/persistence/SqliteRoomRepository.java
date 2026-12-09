@@ -26,7 +26,8 @@ import java.util.Optional;
 
 /**
  * Adaptador de salida relacional sobre SQLite JDBC.
- * Persiste salas, jugadores, espectadores, movimientos y mensajes de chat en tablas normalizadas.
+ * Persiste salas, jugadores, espectadores, movimientos, relojes, ofertas de tablas
+ * y mensajes de chat en tablas normalizadas.
  */
 public class SqliteRoomRepository implements RoomRepository {
 
@@ -59,10 +60,25 @@ public class SqliteRoomRepository implements RoomRepository {
                         black_player TEXT,
                         status TEXT NOT NULL,
                         winner TEXT,
+                        result_reason TEXT,
+                        draw_offered_by TEXT,
+                        initial_time_sec INTEGER NOT NULL DEFAULT 600,
+                        increment_sec INTEGER NOT NULL DEFAULT 0,
+                        white_time_ms INTEGER NOT NULL DEFAULT 600000,
+                        black_time_ms INTEGER NOT NULL DEFAULT 600000,
+                        last_turn_at TEXT,
                         created_at TEXT NOT NULL,
                         updated_at TEXT NOT NULL
                     )
                     """);
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN result_reason TEXT");
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN draw_offered_by TEXT");
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN initial_time_sec INTEGER NOT NULL DEFAULT 600");
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN increment_sec INTEGER NOT NULL DEFAULT 0");
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN white_time_ms INTEGER NOT NULL DEFAULT 600000");
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN black_time_ms INTEGER NOT NULL DEFAULT 600000");
+            migrateColumnIfMissing(st, "ALTER TABLE rooms ADD COLUMN last_turn_at TEXT");
+
             st.execute("""
                     CREATE TABLE IF NOT EXISTS moves (
                         room_id TEXT NOT NULL,
@@ -100,14 +116,26 @@ public class SqliteRoomRepository implements RoomRepository {
         }
     }
 
+    private void migrateColumnIfMissing(Statement st, String ddl) {
+        try {
+            st.execute(ddl);
+        } catch (SQLException ignored) {
+            // La columna ya existe en la tabla
+        }
+    }
+
     @Override
     public synchronized void save(Room room) {
         try (Connection conn = connect()) {
             conn.setAutoCommit(false);
             try {
                 try (PreparedStatement ps = conn.prepareStatement("""
-                        INSERT INTO rooms (id, code, name, white_player, black_player, status, winner, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO rooms (
+                            id, code, name, white_player, black_player, status, winner,
+                            result_reason, draw_offered_by, initial_time_sec, increment_sec,
+                            white_time_ms, black_time_ms, last_turn_at, created_at, updated_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(id) DO UPDATE SET
                             code = excluded.code,
                             name = excluded.name,
@@ -115,17 +143,32 @@ public class SqliteRoomRepository implements RoomRepository {
                             black_player = excluded.black_player,
                             status = excluded.status,
                             winner = excluded.winner,
+                            result_reason = excluded.result_reason,
+                            draw_offered_by = excluded.draw_offered_by,
+                            initial_time_sec = excluded.initial_time_sec,
+                            increment_sec = excluded.increment_sec,
+                            white_time_ms = excluded.white_time_ms,
+                            black_time_ms = excluded.black_time_ms,
+                            last_turn_at = excluded.last_turn_at,
                             updated_at = excluded.updated_at
                         """)) {
+                    Game game = room.game();
                     ps.setString(1, room.id());
                     ps.setString(2, room.code());
                     ps.setString(3, room.name());
                     ps.setString(4, room.whitePlayer().username());
                     ps.setString(5, room.blackPlayer().map(Player::username).orElse(null));
-                    ps.setString(6, room.game().status().name());
-                    ps.setString(7, room.game().winner());
-                    ps.setString(8, room.createdAt().toString());
-                    ps.setString(9, room.updatedAt().toString());
+                    ps.setString(6, game.status().name());
+                    ps.setString(7, game.winner());
+                    ps.setString(8, game.resultReason());
+                    ps.setString(9, game.drawOfferedBy());
+                    ps.setLong(10, game.initialTimeSeconds());
+                    ps.setLong(11, game.incrementSeconds());
+                    ps.setLong(12, game.whiteTimeMillis());
+                    ps.setLong(13, game.blackTimeMillis());
+                    ps.setString(14, game.lastTurnStartedAt() != null ? game.lastTurnStartedAt().toString() : null);
+                    ps.setString(15, room.createdAt().toString());
+                    ps.setString(16, room.updatedAt().toString());
                     ps.executeUpdate();
                 }
 
@@ -250,6 +293,14 @@ public class SqliteRoomRepository implements RoomRepository {
         String black = rs.getString("black_player");
         GameStatus status = GameStatus.valueOf(rs.getString("status"));
         String winner = rs.getString("winner");
+        String resultReason = rs.getString("result_reason");
+        String drawOfferedBy = rs.getString("draw_offered_by");
+        long initialTimeSec = rs.getLong("initial_time_sec");
+        long incrementSec = rs.getLong("increment_sec");
+        long whiteTimeMs = rs.getLong("white_time_ms");
+        long blackTimeMs = rs.getLong("black_time_ms");
+        String lastTurnRaw = rs.getString("last_turn_at");
+        Instant lastTurnAt = (lastTurnRaw != null && !lastTurnRaw.isBlank()) ? Instant.parse(lastTurnRaw) : null;
         Instant createdAt = Instant.parse(rs.getString("created_at"));
         Instant updatedAt = Instant.parse(rs.getString("updated_at"));
 
@@ -257,7 +308,10 @@ public class SqliteRoomRepository implements RoomRepository {
         List<Player> spectators = loadSpectators(conn, roomId);
         List<ChatMessage> chats = loadChats(conn, roomId);
 
-        Game game = new Game(moves, status, winner);
+        Game game = new Game(
+                moves, status, winner, resultReason, drawOfferedBy,
+                initialTimeSec, incrementSec, whiteTimeMs, blackTimeMs, lastTurnAt
+        );
         return new Room(
                 roomId,
                 code,

@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * Adaptador de salida HTTP que implementa {@link ChessServicePort} utilizando
- * el cliente estándar de Java 17 y Gson.
+ * el cliente estándar de Java 17 y Gson, con soporte de tokens Bearer.
  */
 public class HttpChessServiceAdapter implements ChessServicePort {
 
@@ -28,12 +28,30 @@ public class HttpChessServiceAdapter implements ChessServicePort {
     private final String baseUrl;
     private final HttpClient httpClient;
     private final Gson gson = new Gson();
+    private volatile String authToken;
 
     public HttpChessServiceAdapter(String baseUrl) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
+    }
+
+    @Override
+    public void setAuthToken(String token) {
+        this.authToken = (token == null || token.isBlank()) ? null : token.trim();
+    }
+
+    @Override
+    public AuthSessionView register(String username, String password) {
+        Map<String, Object> body = Map.of("username", username, "password", password);
+        return gson.fromJson(sendPost("/api/auth/register", body), AuthSessionView.class);
+    }
+
+    @Override
+    public AuthSessionView login(String username, String password) {
+        Map<String, Object> body = Map.of("username", username, "password", password);
+        return gson.fromJson(sendPost("/api/auth/login", body), AuthSessionView.class);
     }
 
     @Override
@@ -44,10 +62,16 @@ public class HttpChessServiceAdapter implements ChessServicePort {
     }
 
     @Override
-    public RoomView createRoom(String roomName, String player) {
+    public RoomView createRoom(String roomName, String player, Long initialTimeSeconds, Long incrementSeconds) {
         Map<String, Object> body = new HashMap<>();
         body.put("name", roomName);
         body.put("player", player);
+        if (initialTimeSeconds != null) {
+            body.put("initialTimeSeconds", initialTimeSeconds);
+        }
+        if (incrementSeconds != null) {
+            body.put("incrementSeconds", incrementSeconds);
+        }
         return gson.fromJson(sendPost("/api/rooms", body), RoomView.class);
     }
 
@@ -97,28 +121,47 @@ public class HttpChessServiceAdapter implements ChessServicePort {
     }
 
     @Override
+    public RoomView offerDraw(String roomId, String player) {
+        Map<String, Object> body = Map.of("player", player);
+        return gson.fromJson(sendPost("/api/rooms/" + roomId + "/draw/offer", body), RoomView.class);
+    }
+
+    @Override
+    public RoomView respondDraw(String roomId, String player, boolean accept) {
+        Map<String, Object> body = Map.of("player", player, "accept", accept);
+        return gson.fromJson(sendPost("/api/rooms/" + roomId + "/draw/respond", body), RoomView.class);
+    }
+
+    @Override
     public RoomView sendChat(String roomId, String sender, String content) {
         Map<String, Object> body = Map.of("sender", sender, "content", content);
         return gson.fromJson(sendPost("/api/rooms/" + roomId + "/chat", body), RoomView.class);
     }
 
     private String sendGet(String path) {
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + path))
                 .timeout(Duration.ofSeconds(10))
-                .GET()
-                .build();
-        return execute(request);
+                .GET();
+        attachAuthHeader(builder);
+        return execute(builder.build());
     }
 
     private String sendPost(String path, Object payload) {
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + path))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload), StandardCharsets.UTF_8))
-                .build();
-        return execute(request);
+                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload), StandardCharsets.UTF_8));
+        attachAuthHeader(builder);
+        return execute(builder.build());
+    }
+
+    private void attachAuthHeader(HttpRequest.Builder builder) {
+        String token = this.authToken;
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
     }
 
     private String execute(HttpRequest request) {
