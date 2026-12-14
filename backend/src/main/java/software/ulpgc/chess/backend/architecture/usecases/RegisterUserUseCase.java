@@ -8,6 +8,7 @@ import software.ulpgc.chess.backend.architecture.ports.TokenService;
 import software.ulpgc.chess.backend.architecture.ports.UserRepository;
 
 import java.time.Instant;
+import java.util.Locale;
 
 public class RegisterUserUseCase {
 
@@ -24,6 +25,10 @@ public class RegisterUserUseCase {
     }
 
     public AuthSession execute(String rawUsername, String rawPassword) {
+        return execute(rawUsername, rawPassword, null);
+    }
+
+    public AuthSession execute(String rawUsername, String rawPassword, String rawRecoveryWord) {
         if (rawUsername == null || rawUsername.isBlank()) {
             throw new ValidationException("El nombre de usuario es obligatorio");
         }
@@ -40,7 +45,19 @@ public class RegisterUserUseCase {
 
         String salt = passwordHasher.generateSalt();
         String hash = passwordHasher.hash(rawPassword, salt);
-        userRepository.save(new UserAccount(username, hash, salt, Instant.now()));
+
+        String recoverySalt = null;
+        String recoveryHash = null;
+        if (rawRecoveryWord != null && !rawRecoveryWord.isBlank()) {
+            String normalizedRecovery = rawRecoveryWord.trim().toLowerCase(Locale.ROOT);
+            if (normalizedRecovery.length() < 3) {
+                throw new ValidationException("La palabra de recuperación debe tener al menos 3 caracteres");
+            }
+            recoverySalt = passwordHasher.generateSalt();
+            recoveryHash = passwordHasher.hash(normalizedRecovery, recoverySalt);
+        }
+
+        userRepository.save(new UserAccount(username, hash, salt, recoveryHash, recoverySalt, Instant.now()));
         String token = tokenService.issueToken(username);
         return new AuthSession(username, token);
     }

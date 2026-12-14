@@ -18,6 +18,7 @@ import software.ulpgc.chess.backend.architecture.usecases.LoginUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.MakeMoveUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.RegisterUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.ResignGameUseCase;
+import software.ulpgc.chess.backend.architecture.usecases.ResetPasswordUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.SendChatMessageUseCase;
 import software.ulpgc.chess.backend.infrastructure.adapters.http.JavalinHttpServer;
 import software.ulpgc.chess.backend.infrastructure.adapters.persistence.FileGameStore;
@@ -76,6 +77,7 @@ public class BackendMain {
                 new SendChatMessageUseCase(repository, wsPublisher),
                 new RegisterUserUseCase(userRepository, passwordHasher, tokenService),
                 new LoginUserUseCase(userRepository, passwordHasher, tokenService),
+                new ResetPasswordUseCase(userRepository, passwordHasher, tokenService),
                 checkGameClockUseCase,
                 userRepository,
                 tokenService,

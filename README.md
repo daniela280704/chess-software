@@ -129,7 +129,7 @@ chess-software/
 │       │   ├── model/UserAccount.java# Modelo de cuenta registrada (hash PBKDF2 + salt)
 │       │   ├── exceptions/           # DomainException, UnauthorizedException, UserAlreadyExistsException, RoomNotFoundException, InvalidMoveException, RoomFullException, ValidationException
 │       │   ├── ports/                # RoomRepository, UserRepository, GameStore, RoomSerializer, RoomEventPublisher, PasswordHasher, TokenService
-│       │   └── usecases/             # RegisterUser, LoginUser, CreateRoom, ListRooms, GetRoom, JoinRoom, MakeMove, GetGameHistory, ResignGame, DrawOffer, CheckGameClock, AbandonGame, SendChatMessage
+│       │   └── usecases/             # RegisterUser, LoginUser, ResetPassword, CreateRoom, ListRooms, GetRoom, JoinRoom, MakeMove, GetGameHistory, ResignGame, DrawOffer, CheckGameClock, AbandonGame, SendChatMessage
 │       └── infrastructure/
 │           ├── config/BackendConfig.java
 │           ├── BackendMain.java      # Composition Root (Inyección de Dependencias)
@@ -275,8 +275,9 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/` | — | `200 OK` Índice JSON informativo del servicio y rutas REST/WS | — |
 | `GET` | `/api/health` | — | `200 OK` `{"status":"UP","service":"chess-backend"}` | — |
-| `POST` | `/api/auth/register` | `{"username":"Elena","password":"..."}` | `201 Created` `{"username","token"}` | `400`, `409 USER_ALREADY_EXISTS` |
+| `POST` | `/api/auth/register` | `{"username":"Elena","password":"...","recoveryWord":"..."}` | `201 Created` `{"username","token"}` | `400`, `409 USER_ALREADY_EXISTS` |
 | `POST` | `/api/auth/login` | `{"username":"Elena","password":"..."}` | `200 OK` `{"username","token"}` | `400`, `401 UNAUTHORIZED` |
+| `POST` | `/api/auth/reset-password` | `{"username":"Elena","recoveryWord":"...","newPassword":"..."}` | `200 OK` `{"username","token"}` | `400`, `401 UNAUTHORIZED` |
 | `GET` | `/api/auth/me` | Header `Authorization: Bearer <token>` | `200 OK` `{"username":"Elena"}` | `401 UNAUTHORIZED` |
 | `GET` | `/api/rooms` | — | `200 OK` `[RoomDto, ...]` | — |
 | `POST` | `/api/rooms` | `{"name":"Copa ULPGC","player":"Elena","initialTimeSeconds":600,"incrementSeconds":0}` | `201 Created` `RoomDto` | `400 VALIDATION_ERROR`, `401` |
@@ -328,7 +329,7 @@ Tipos de evento emitidos: `ROOM_CREATED`, `PLAYER_JOINED`, `SPECTATOR_JOINED`, `
 
 El modelo de dominio se persiste en **SQLite** mediante 5 tablas normalizadas creadas automáticamente al arrancar (`SqliteRoomRepository` + `SqliteUserRepository`):
 
-- **`users`**: `username` (PK), `password_hash` (PBKDF2WithHmacSHA256), `salt`, `created_at`.
+- **`users`**: `username` (PK), `password_hash` (PBKDF2WithHmacSHA256), `salt`, `recovery_hash`, `recovery_salt`, `created_at`.
 - **`rooms`**: `id` (PK), `code` (UNIQUE, 6 chars), `name`, `white_player`, `black_player`, `status`, `winner`, `result_reason`, `draw_offered_by`, `initial_time_sec`, `increment_sec`, `white_time_ms`, `black_time_ms`, `last_turn_at`, `created_at`, `updated_at`.
 - **`moves`**: `(room_id, ply)` (PK compuesta, FK a `rooms`), `from_sq`, `to_sq`, `promotion`, `player`, `notation`, `played_at`.
 - **`spectators`**: `(room_id, username)` (PK compuesta, FK a `rooms`).
@@ -380,7 +381,7 @@ Dentro del alcance del proyecto y conectando directamente con los patrones y fun
 
 Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real conectada por HTTP + WebSocket a una instancia real del backend Javalin con persistencia SQLite:
 
-### 13.0. Pantalla inicial de acceso (Iniciar sesión, Crear cuenta o Invitado)
+### 13.0. Pantalla inicial de acceso (Iniciar sesión, Registrarte, Recuperar contraseña o Invitado)
 ![Acceso y autenticación](docs/screenshots/00-acceso-cuenta.png)
 
 ### 13.1. Lobby, creación de salas y unión por código
@@ -402,7 +403,7 @@ Las siguientes capturas han sido obtenidas ejecutando la aplicación Swing real 
   - Geometría completa de todas las piezas (peón 1/2 casillas, captura diagonal, captura al paso *en passant*, coronación y **subcoronación a Dama, Torre, Alfil o Caballo** mediante diálogo interactivo en Swing, caballo, alfil, torre, dama, rey y enroque corto/largo verificando derechos, camino libre y casillas no atacadas).
   - Comprobación de trayectoria libre (`PathClearRule`) y seguridad del rey (`KingSafetyRule`).
   - Detección automática de **Jaque (`CHECK`)**, **Jaque Mate (`CHECKMATE`)**, **Ahogado (`STALEMATE`)**, **Tablas FIDE automáticas (`DRAW`)** por **triple repetición**, **regla de los 50 movimientos** e **insuficiencia de material**, **tablas por acuerdo mutuo** (ofertar/aceptar/rechazar), **Rendición (`RESIGNED`)**, **Caída de bandera por reloj (`TIMEOUT`)** y **Abandono tras desconexión prolongada (`ABANDONED`)**.
-- **Autenticación con cuenta y contraseña:** registro y login con hash `PBKDF2WithHmacSHA256` + salt aleatorio por usuario y tokens `Bearer` (las cuentas registradas están protegidas contra suplantación; además puede exigirse sesión a todos los usuarios con `--auth-required=true`).
+- **Autenticación y recuperación de contraseña:** registro y login con hash `PBKDF2WithHmacSHA256` + salt aleatorio, tokens `Bearer` y restablecimiento de contraseña mediante palabra clave de recuperación (también cifrada con PBKDF2 + salt; las cuentas registradas están protegidas contra suplantación y puede exigirse sesión a todos con `--auth-required=true`).
 - **Responsabilidad del frontend:** usa `MoveValidator` únicamente para resaltar visualmente las casillas destino legales y solicita al usuario la pieza de coronación (`PromotionChooser`); la decisión final, el reloj y el registro corresponden siempre al backend.
 
 ### Límites conocidos (documentados explícitamente)

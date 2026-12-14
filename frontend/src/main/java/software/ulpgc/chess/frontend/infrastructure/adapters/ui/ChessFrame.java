@@ -15,10 +15,9 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 
 /**
- * Ventana principal moderna y completamente responsiva.
- * Empieza en la pantalla de acceso (Iniciar sesión / Registrarse / Invitado) y,
- * tras entrar, muestra el Lobby y la vista de partida con reloj en vivo,
- * selector interactivo de coronación y tablas por acuerdo.
+ * Ventana principal moderna con paleta unificada Marfil & Nogal.
+ * Empieza en AuthPanel (sin barra de estado duplicada), mantiene el Lobby limpio
+ * sin información de relojes, y reserva la barra de partida/relojes para la vista del tablero.
  */
 public class ChessFrame extends JFrame implements ClientObserver {
 
@@ -78,23 +77,23 @@ public class ChessFrame extends JFrame implements ClientObserver {
         });
 
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
-        int initialW = Math.max(760, Math.min(1180, (int) (screen.width * 0.78)));
-        int initialH = Math.max(600, Math.min(770, (int) (screen.height * 0.82)));
+        int initialW = Math.max(780, Math.min(1180, (int) (screen.width * 0.78)));
+        int initialH = Math.max(620, Math.min(770, (int) (screen.height * 0.82)));
         setSize(initialW, initialH);
-        setMinimumSize(new Dimension(560, 500));
+        setMinimumSize(new Dimension(560, 520));
         setLocationRelativeTo(null);
         getContentPane().setBackground(UiTheme.BG_CANVAS);
         setLayout(new BorderLayout());
 
-        // ---- Cabecera moderna limpia en 2 filas ----
+        // ---- Cabecera moderna limpia ----
         JPanel header = new JPanel(new BorderLayout(0, 8));
         header.setBackground(UiTheme.BG_HEADER);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE),
-                new EmptyBorder(11, 18, 11, 18)
+                new EmptyBorder(10, 18, 10, 18)
         ));
 
-        // Fila 1: Marca + Navegación moderna tipo píldora + Cuenta/Servidor
+        // Fila 1: Marca + Navegación tipo píldora + Cuenta/Servidor
         JPanel topRow = new JPanel(new BorderLayout(12, 0));
         topRow.setOpaque(false);
 
@@ -126,7 +125,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         userSessionBadge = UiTheme.createBadge(" ", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         userSessionBadge.setVisible(false);
 
-        signOutBtn = UiTheme.createSoftButton("Cerrar sesión", UiTheme.BG_SUBCARD, UiTheme.ACCENT_ROSE);
+        signOutBtn = UiTheme.createSoftButton("Cerrar sesión", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
         signOutBtn.setBorder(new EmptyBorder(5, 11, 5, 11));
         signOutBtn.setFont(UiTheme.font(Font.BOLD, 11));
         signOutBtn.setVisible(false);
@@ -144,11 +143,12 @@ public class ChessFrame extends JFrame implements ClientObserver {
         topRow.add(navWrap, BorderLayout.CENTER);
         topRow.add(rightTop, BorderLayout.EAST);
 
-        // Fila 2: Contexto de sala activa + Relojes + Insignia de turno
+        // Fila 2: Contexto de partida + Relojes + Turno (visible SOLO en Tablero y Partida)
         infoRow = new JPanel(new BorderLayout(10, 0));
         infoRow.setOpaque(false);
+        infoRow.setBorder(new EmptyBorder(4, 0, 0, 0));
 
-        headerRoomLabel = new JLabel("Sin sala activa — Crea una sala nueva o únete por código");
+        headerRoomLabel = new JLabel("Sin sala activa — Crea una sala o únete desde el Lobby");
         headerRoomLabel.setForeground(UiTheme.TEXT_SECONDARY);
         headerRoomLabel.setFont(UiTheme.font(Font.PLAIN, 12));
 
@@ -202,7 +202,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
             showCard(CARD_LOBBY);
         });
 
-        UiTheme.ModernButton syncBtn = UiTheme.createButton("Sincronizar", UiTheme.ACCENT_INDIGO);
+        UiTheme.ModernButton syncBtn = UiTheme.createSoftButton("Sincronizar", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
         syncBtn.addActionListener(e -> controller.dispatch(controller::refreshActiveRoom));
 
         offerDrawBtn = UiTheme.createSoftButton("Ofrecer tablas", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
@@ -217,10 +217,10 @@ public class ChessFrame extends JFrame implements ClientObserver {
         declineDrawBtn.setVisible(false);
         declineDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(false)));
 
-        resignBtn = UiTheme.createButton("Rendirse", UiTheme.ACCENT_ROSE);
+        resignBtn = UiTheme.createSoftButton("Rendirse", new Color(252, 236, 238), UiTheme.ACCENT_ROSE);
         resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
 
-        replayBadge = UiTheme.createBadge("MODO REPLAY", UiTheme.ACCENT_INDIGO, Color.WHITE);
+        replayBadge = UiTheme.createBadge("MODO REPLAY", UiTheme.ACCENT_BRAND, Color.WHITE);
         replayBadge.setVisible(false);
 
         gameToolbar.add(backLobbyBtn);
@@ -266,8 +266,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
         contentCards.add(gamePanel, CARD_GAME);
         add(contentCards, BorderLayout.CENTER);
 
-        // ---- Barra de estado inferior limpia ----
-        statusBarLabel = new JLabel("●  Inicia sesión, crea una cuenta o entra como invitado.");
+        // ---- Barra de estado inferior (oculta en AuthPanel para evitar duplicidad) ----
+        statusBarLabel = new JLabel("●  Listo.");
         statusBarLabel.setOpaque(true);
         statusBarLabel.setBackground(UiTheme.BG_HEADER);
         statusBarLabel.setForeground(UiTheme.STATUS_OK);
@@ -297,7 +297,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private void updateUserBadge(String username, boolean authenticated) {
         if (authenticated) {
             userSessionBadge.setText("● " + username);
-            userSessionBadge.setPillStyle(new Color(225, 245, 234), UiTheme.ACCENT_EMERALD);
+            userSessionBadge.setPillStyle(UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
             signOutBtn.setText("Cerrar sesión");
         } else {
             userSessionBadge.setText("○ " + username + " (Invitado)");
@@ -336,18 +336,22 @@ public class ChessFrame extends JFrame implements ClientObserver {
         cardLayout.show(contentCards, card);
         boolean isAuth = CARD_AUTH.equals(card);
         boolean isLobby = CARD_LOBBY.equals(card);
+        boolean isGame = CARD_GAME.equals(card);
 
         navWrap.setVisible(!isAuth);
-        infoRow.setVisible(!isAuth);
+        infoRow.setVisible(isGame);
         userSessionBadge.setVisible(!isAuth);
         signOutBtn.setVisible(!isAuth);
+        statusBarLabel.setVisible(!isAuth);
 
         if (!isAuth) {
             updateUserBadge(controller.username(), controller.isAuthenticated());
             navLobbyBtn.setButtonColors(isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
                     isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
-            navGameBtn.setButtonColors(!isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
-                    !isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
+            navGameBtn.setButtonColors(isGame ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
+                    isGame ? Color.WHITE : UiTheme.TEXT_SECONDARY);
+            boolean hasLiveGame = controller.activeRoom() != null && controller.activeRoom().isActiveGame();
+            navGameBtn.setText(hasLiveGame && isLobby ? "● Tablero y Partida" : "Tablero y Partida");
         } else {
             setTitle("Chess Software — Acceso");
         }
@@ -406,7 +410,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         runOnEdt(() -> {
             updateUserBadge(controller.username(), controller.isAuthenticated());
             if (room == null) {
-                headerRoomLabel.setText("Sin sala activa — Crea una sala nueva o únete por código");
+                headerRoomLabel.setText("Sin sala activa — Crea una sala o únete desde el Lobby");
                 headerTurnBadge.setVisible(false);
                 whiteClockBadge.setVisible(false);
                 blackClockBadge.setVisible(false);
@@ -414,6 +418,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
                 offerDrawBtn.setEnabled(false);
                 acceptDrawBtn.setVisible(false);
                 declineDrawBtn.setVisible(false);
+                navGameBtn.setText("Tablero y Partida");
                 historyReplayPanel.updateLiveRoom(null);
                 chatPanel.updateMessages(List.of());
                 boardPanel.updateState(controller.displayedBoard(), null, List.of(), null, false, false);
@@ -510,11 +515,11 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
         whiteClockBadge.setPillStyle(
                 wMs <= 30_000 && whiteRunning ? UiTheme.ACCENT_ROSE : (whiteRunning ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD),
-                (whiteRunning || (wMs <= 30_000 && whiteRunning)) ? Color.WHITE : UiTheme.TEXT_PRIMARY
+                whiteRunning ? Color.WHITE : UiTheme.TEXT_PRIMARY
         );
         blackClockBadge.setPillStyle(
                 bMs <= 30_000 && blackRunning ? UiTheme.ACCENT_ROSE : (blackRunning ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD),
-                (blackRunning || (bMs <= 30_000 && blackRunning)) ? Color.WHITE : UiTheme.TEXT_PRIMARY
+                blackRunning ? Color.WHITE : UiTheme.TEXT_PRIMARY
         );
         whiteClockBadge.setVisible(true);
         blackClockBadge.setVisible(true);
@@ -567,11 +572,14 @@ public class ChessFrame extends JFrame implements ClientObserver {
     @Override
     public void onStatusMessage(String message, boolean isError) {
         runOnEdt(() -> {
+            if (CARD_AUTH.equals(currentCard)) {
+                if (isError) {
+                    authPanel.showInlineError(message);
+                }
+                return;
+            }
             statusBarLabel.setText((isError ? "▲  " : "●  ") + message);
             statusBarLabel.setForeground(isError ? UiTheme.STATUS_ERR : UiTheme.STATUS_OK);
-            if (isError && CARD_AUTH.equals(currentCard)) {
-                authPanel.showInlineError(message);
-            }
         });
     }
 
