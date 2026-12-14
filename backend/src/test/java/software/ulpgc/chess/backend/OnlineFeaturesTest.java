@@ -15,6 +15,7 @@ import software.ulpgc.chess.backend.architecture.usecases.JoinRoomUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.LoginUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.MakeMoveUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.RegisterUserUseCase;
+import software.ulpgc.chess.backend.architecture.usecases.ResetPasswordUseCase;
 import software.ulpgc.chess.backend.infrastructure.adapters.security.InMemoryTokenService;
 import software.ulpgc.chess.backend.infrastructure.adapters.security.Pbkdf2PasswordHasher;
 import software.ulpgc.chess.core.domain.MoveValidator;
@@ -62,14 +63,16 @@ class OnlineFeaturesTest {
 
         RegisterUserUseCase register = new RegisterUserUseCase(userRepo, hasher, tokens);
         LoginUserUseCase login = new LoginUserUseCase(userRepo, hasher, tokens);
+        ResetPasswordUseCase resetPassword = new ResetPasswordUseCase(userRepo, hasher, tokens);
 
-        RegisterUserUseCase.AuthSession reg = register.execute("Elena", "claveSegura123");
+        RegisterUserUseCase.AuthSession reg = register.execute("Elena", "claveSegura123", "Canarias");
         assertEquals("Elena", reg.username());
         assertEquals("Elena", tokens.resolveUsername(reg.token()).orElseThrow());
 
-        // No almacena contraseña en claro
+        // No almacena contraseña ni palabra de recuperación en claro
         UserAccount stored = userRepo.findByUsername("Elena").orElseThrow();
         assertNotEquals("claveSegura123", stored.passwordHash());
+        assertNotEquals("canarias", stored.recoveryHash());
 
         // Rechaza registro duplicado
         assertThrows(UserAlreadyExistsException.class, () -> register.execute("elena", "otraClave"));
@@ -78,6 +81,13 @@ class OnlineFeaturesTest {
         RegisterUserUseCase.AuthSession logged = login.execute("Elena", "claveSegura123");
         assertEquals("Elena", logged.username());
         assertThrows(UnauthorizedException.class, () -> login.execute("Elena", "claveErronea"));
+
+        // Recuperación de contraseña con palabra incorrecta -> 401; con correcta -> actualiza contraseña
+        assertThrows(UnauthorizedException.class, () -> resetPassword.execute("Elena", "Incorrecta", "nuevaClave99"));
+        RegisterUserUseCase.AuthSession recovered = resetPassword.execute("Elena", "canarias", "nuevaClave99");
+        assertEquals("Elena", recovered.username());
+        assertThrows(UnauthorizedException.class, () -> login.execute("Elena", "claveSegura123"));
+        assertEquals("Elena", login.execute("Elena", "nuevaClave99").username());
     }
 
     @Test
