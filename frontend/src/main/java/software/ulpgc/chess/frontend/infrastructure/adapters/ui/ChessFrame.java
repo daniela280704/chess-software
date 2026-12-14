@@ -1,6 +1,7 @@
 package software.ulpgc.chess.frontend.infrastructure.adapters.ui;
 
 import software.ulpgc.chess.frontend.architecture.model.FrontendModels.HistoryView;
+import software.ulpgc.chess.frontend.architecture.model.FrontendModels.MaterialView;
 import software.ulpgc.chess.frontend.architecture.model.FrontendModels.RoomView;
 import software.ulpgc.chess.frontend.architecture.ports.ClientObserver;
 import software.ulpgc.chess.frontend.architecture.usecases.ChessClientController;
@@ -15,45 +16,51 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 
 /**
- * Ventana principal moderna con paleta unificada Marfil & Nogal.
- * Empieza en AuthPanel (sin barra de estado duplicada), mantiene el Lobby limpio
- * sin información de relojes, y reserva la barra de partida/relojes para la vista del tablero.
+ * Ventana principal con disposición estilo Chess.com y paleta Marfil & Nogal:
+ * - Pantalla inicial de acceso limpia (AuthPanel).
+ * - Menú lateral izquierdo fijo (Jugar, Partida, Histórico + perfil y Cerrar sesión).
+ * - Vista de Partida con barras de jugador, capturas y relojes pegadas arriba/abajo del tablero,
+ *   y panel derecho con jugadas en 2 columnas, Replay integrado, acciones y chat.
  */
 public class ChessFrame extends JFrame implements ClientObserver {
 
     private static final String CARD_AUTH = "AUTH";
     private static final String CARD_LOBBY = "LOBBY";
     private static final String CARD_GAME = "GAME";
+    private static final String CARD_HISTORY = "HISTORY";
 
     private final ChessClientController controller;
+    private final String displayServer;
     private final CardLayout cardLayout;
     private final JPanel contentCards;
-    private final JPanel navWrap;
-    private final JPanel infoRow;
+
+    // Sidebar izquierdo (oculto en AuthPanel)
+    private final JPanel sidebar;
     private final UiTheme.ModernButton navLobbyBtn;
     private final UiTheme.ModernButton navGameBtn;
-    private final UiTheme.PillBadge userSessionBadge;
+    private final UiTheme.ModernButton navHistoryBtn;
+    private final JLabel sidebarUserLabel;
+    private final JLabel sidebarRoleLabel;
     private final UiTheme.ModernButton signOutBtn;
 
+    // Barra superior ligera (visible solo en AuthPanel)
+    private final JPanel authTopBar;
+
+    // Vistas
     private final AuthPanel authPanel;
     private final LobbyPanel lobbyPanel;
+    private final HistoryListPanel historyListPanel;
     private final BoardPanel boardPanel;
     private final HistoryReplayPanel historyReplayPanel;
     private final ChatPanel chatPanel;
 
+    // Barras de jugador pegadas arriba (rival) y abajo (tú) del tablero
+    private final PlayerBar topPlayerBar;
+    private final PlayerBar bottomPlayerBar;
+
     private final JSplitPane mainSplit;
     private final JSplitPane sideSplit;
-
-    private final JLabel headerRoomLabel;
-    private final UiTheme.PillBadge headerTurnBadge;
-    private final UiTheme.PillBadge whiteClockBadge;
-    private final UiTheme.PillBadge blackClockBadge;
-    private final UiTheme.PillBadge replayBadge;
     private final JLabel statusBarLabel;
-    private final UiTheme.ModernButton resignBtn;
-    private final UiTheme.ModernButton offerDrawBtn;
-    private final UiTheme.ModernButton acceptDrawBtn;
-    private final UiTheme.ModernButton declineDrawBtn;
 
     private final Timer clockUiTimer;
     private long lastRoomSyncEpochMs = System.currentTimeMillis();
@@ -64,6 +71,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     public ChessFrame(ChessClientController controller, String serverUrl) {
         super("Chess Software — Sistema de Salas de Ajedrez");
         this.controller = controller;
+        this.displayServer = serverUrl.replace("http://", "");
         this.controller.addObserver(this);
         this.controller.setPromotionChooser(this::promptPromotionChoice);
 
@@ -77,102 +85,119 @@ public class ChessFrame extends JFrame implements ClientObserver {
         });
 
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
-        int initialW = Math.max(780, Math.min(1180, (int) (screen.width * 0.78)));
-        int initialH = Math.max(620, Math.min(770, (int) (screen.height * 0.82)));
+        int initialW = Math.max(880, Math.min(1220, (int) (screen.width * 0.80)));
+        int initialH = Math.max(640, Math.min(790, (int) (screen.height * 0.84)));
         setSize(initialW, initialH);
-        setMinimumSize(new Dimension(560, 520));
+        setMinimumSize(new Dimension(680, 560));
         setLocationRelativeTo(null);
         getContentPane().setBackground(UiTheme.BG_CANVAS);
         setLayout(new BorderLayout());
 
-        // ---- Cabecera moderna limpia ----
-        JPanel header = new JPanel(new BorderLayout(0, 8));
-        header.setBackground(UiTheme.BG_HEADER);
-        header.setBorder(BorderFactory.createCompoundBorder(
+        // ---- Cabecera minimalista solo para pantalla de Acceso ----
+        authTopBar = new JPanel(new BorderLayout());
+        authTopBar.setBackground(UiTheme.BG_HEADER);
+        authTopBar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE),
                 new EmptyBorder(10, 18, 10, 18)
         ));
+        JLabel authBrand = new JLabel("Chess Software", UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 20), SwingConstants.LEFT);
+        authBrand.setIconTextGap(9);
+        authBrand.setForeground(UiTheme.ACCENT_BRAND);
+        authBrand.setFont(UiTheme.font(Font.BOLD, 16));
+        JLabel authServer = new JLabel(displayServer);
+        authServer.setForeground(UiTheme.TEXT_MUTED);
+        authServer.setFont(UiTheme.font(Font.PLAIN, 12));
+        authTopBar.add(authBrand, BorderLayout.WEST);
+        authTopBar.add(authServer, BorderLayout.EAST);
+        add(authTopBar, BorderLayout.NORTH);
 
-        // Fila 1: Marca + Navegación tipo píldora + Cuenta/Servidor
-        JPanel topRow = new JPanel(new BorderLayout(12, 0));
-        topRow.setOpaque(false);
+        // ---- Menú lateral izquierdo fijo (estilo Chess.com en Marfil & Nogal) ----
+        sidebar = new JPanel(new BorderLayout(0, 16));
+        sidebar.setPreferredSize(new Dimension(196, 0));
+        sidebar.setBackground(UiTheme.BG_HEADER);
+        sidebar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 0, 1, UiTheme.BORDER_SUBTLE),
+                new EmptyBorder(18, 14, 16, 14)
+        ));
 
-        JLabel brand = new JLabel("Chess Software", UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 20), SwingConstants.LEFT);
-        brand.setIconTextGap(9);
-        brand.setForeground(UiTheme.ACCENT_BRAND);
-        brand.setFont(UiTheme.font(Font.BOLD, 16));
+        JPanel sidebarTop = new JPanel();
+        sidebarTop.setLayout(new BoxLayout(sidebarTop, BoxLayout.Y_AXIS));
+        sidebarTop.setOpaque(false);
 
-        UiTheme.RoundedPanel navSwitch = new UiTheme.RoundedPanel(12, UiTheme.BG_CANVAS, UiTheme.BORDER_SUBTLE, false);
-        navSwitch.setLayout(new GridLayout(1, 2, 4, 0));
-        navSwitch.setBorder(new EmptyBorder(3, 3, 3, 3));
+        JLabel sideBrand = new JLabel("Chess Software", UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 20), SwingConstants.LEFT);
+        sideBrand.setIconTextGap(9);
+        sideBrand.setForeground(UiTheme.ACCENT_BRAND);
+        sideBrand.setFont(UiTheme.font(Font.BOLD, 15));
+        sideBrand.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sideBrand.setBorder(new EmptyBorder(0, 4, 16, 0));
 
-        navLobbyBtn = UiTheme.createSoftButton("Lobby y Salas", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
-        navGameBtn = UiTheme.createSoftButton("Tablero y Partida", UiTheme.BG_CANVAS, UiTheme.TEXT_SECONDARY);
-        navLobbyBtn.setBorder(new EmptyBorder(6, 14, 6, 14));
-        navGameBtn.setBorder(new EmptyBorder(6, 14, 6, 14));
-        navLobbyBtn.addActionListener(e -> showCard(CARD_LOBBY));
+        navLobbyBtn = createSidebarNavButton("Jugar");
+        navGameBtn = createSidebarNavButton("Partida");
+        navHistoryBtn = createSidebarNavButton("Histórico");
+
+        navLobbyBtn.addActionListener(e -> {
+            controller.dispatch(controller::refreshRooms);
+            showCard(CARD_LOBBY);
+        });
         navGameBtn.addActionListener(e -> showCard(CARD_GAME));
-        navSwitch.add(navLobbyBtn);
-        navSwitch.add(navGameBtn);
+        navHistoryBtn.addActionListener(e -> {
+            controller.dispatch(controller::refreshRooms);
+            showCard(CARD_HISTORY);
+        });
 
-        navWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        navWrap.setOpaque(false);
-        navWrap.add(navSwitch);
+        sidebarTop.add(sideBrand);
+        sidebarTop.add(navLobbyBtn);
+        sidebarTop.add(Box.createVerticalStrut(6));
+        sidebarTop.add(navGameBtn);
+        sidebarTop.add(Box.createVerticalStrut(6));
+        sidebarTop.add(navHistoryBtn);
 
-        JPanel rightTop = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        rightTop.setOpaque(false);
+        // Bloque inferior del sidebar: perfil + servidor + cerrar sesión
+        JPanel sidebarBottom = new JPanel();
+        sidebarBottom.setLayout(new BoxLayout(sidebarBottom, BoxLayout.Y_AXIS));
+        sidebarBottom.setOpaque(false);
 
-        userSessionBadge = UiTheme.createBadge(" ", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        userSessionBadge.setVisible(false);
+        UiTheme.RoundedPanel profileBox = new UiTheme.RoundedPanel(12, UiTheme.BG_SUBCARD, UiTheme.BORDER_SUBTLE, false);
+        profileBox.setLayout(new BoxLayout(profileBox, BoxLayout.Y_AXIS));
+        profileBox.setBorder(new EmptyBorder(10, 12, 10, 10));
+        profileBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        profileBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 84));
+
+        sidebarUserLabel = new JLabel("● Usuario");
+        sidebarUserLabel.setFont(UiTheme.font(Font.BOLD, 13));
+        sidebarUserLabel.setForeground(UiTheme.TEXT_PRIMARY);
+        sidebarUserLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        sidebarRoleLabel = new JLabel("Invitado");
+        sidebarRoleLabel.setFont(UiTheme.font(Font.PLAIN, 11));
+        sidebarRoleLabel.setForeground(UiTheme.TEXT_SECONDARY);
+        sidebarRoleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JLabel sidebarServerLabel = new JLabel(displayServer + " ");
+        sidebarServerLabel.setFont(UiTheme.font(Font.PLAIN, 11));
+        sidebarServerLabel.setForeground(UiTheme.TEXT_MUTED);
+        sidebarServerLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidebarServerLabel.setBorder(new EmptyBorder(0, 0, 0, 6));
+
+        profileBox.add(sidebarUserLabel);
+        profileBox.add(Box.createVerticalStrut(2));
+        profileBox.add(sidebarRoleLabel);
+        profileBox.add(Box.createVerticalStrut(1));
+        profileBox.add(sidebarServerLabel);
 
         signOutBtn = UiTheme.createSoftButton("Cerrar sesión", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
-        signOutBtn.setBorder(new EmptyBorder(5, 11, 5, 11));
-        signOutBtn.setFont(UiTheme.font(Font.BOLD, 11));
-        signOutBtn.setVisible(false);
+        signOutBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        signOutBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        signOutBtn.setFont(UiTheme.font(Font.BOLD, 12));
         signOutBtn.addActionListener(e -> handleSignOut());
 
-        JLabel serverLabel = new JLabel(serverUrl.replace("http://", ""));
-        serverLabel.setForeground(UiTheme.TEXT_MUTED);
-        serverLabel.setFont(UiTheme.font(Font.PLAIN, 12));
+        sidebarBottom.add(profileBox);
+        sidebarBottom.add(Box.createVerticalStrut(8));
+        sidebarBottom.add(signOutBtn);
 
-        rightTop.add(userSessionBadge);
-        rightTop.add(signOutBtn);
-        rightTop.add(serverLabel);
-
-        topRow.add(brand, BorderLayout.WEST);
-        topRow.add(navWrap, BorderLayout.CENTER);
-        topRow.add(rightTop, BorderLayout.EAST);
-
-        // Fila 2: Contexto de partida + Relojes + Turno (visible SOLO en Tablero y Partida)
-        infoRow = new JPanel(new BorderLayout(10, 0));
-        infoRow.setOpaque(false);
-        infoRow.setBorder(new EmptyBorder(4, 0, 0, 0));
-
-        headerRoomLabel = new JLabel("Sin sala activa — Crea una sala o únete desde el Lobby");
-        headerRoomLabel.setForeground(UiTheme.TEXT_SECONDARY);
-        headerRoomLabel.setFont(UiTheme.font(Font.PLAIN, 12));
-
-        JPanel rightBadges = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        rightBadges.setOpaque(false);
-
-        whiteClockBadge = UiTheme.createBadge("Blancas 10:00", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        whiteClockBadge.setVisible(false);
-        blackClockBadge = UiTheme.createBadge("Negras 10:00", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        blackClockBadge.setVisible(false);
-
-        headerTurnBadge = UiTheme.createBadge(" ", UiTheme.BADGE_TURN_BG, UiTheme.BADGE_TURN_FG);
-        headerTurnBadge.setVisible(false);
-
-        rightBadges.add(whiteClockBadge);
-        rightBadges.add(blackClockBadge);
-        rightBadges.add(headerTurnBadge);
-
-        infoRow.add(headerRoomLabel, BorderLayout.CENTER);
-        infoRow.add(rightBadges, BorderLayout.EAST);
-
-        header.add(topRow, BorderLayout.NORTH);
-        header.add(infoRow, BorderLayout.SOUTH);
-        add(header, BorderLayout.NORTH);
+        sidebar.add(sidebarTop, BorderLayout.NORTH);
+        sidebar.add(sidebarBottom, BorderLayout.SOUTH);
+        add(sidebar, BorderLayout.WEST);
 
         // ---- Vistas principales mediante CardLayout ----
         cardLayout = new CardLayout();
@@ -180,75 +205,41 @@ public class ChessFrame extends JFrame implements ClientObserver {
         contentCards.setBackground(UiTheme.BG_CANVAS);
 
         authPanel = new AuthPanel(controller, () -> {
-            updateUserBadge(controller.username(), controller.isAuthenticated());
+            updateUserSidebar(controller.username(), controller.isAuthenticated());
             showCard(CARD_LOBBY);
             controller.refreshRooms();
         });
         lobbyPanel = new LobbyPanel(controller);
+        historyListPanel = new HistoryListPanel(controller);
 
-        // Vista de partida
+        // ---- Vista de Partida (Tablero + Barras de jugador arriba/abajo + Panel derecho) ----
         JPanel gamePanel = new JPanel(new BorderLayout());
         gamePanel.setBackground(UiTheme.BG_CANVAS);
-        gamePanel.setBorder(new EmptyBorder(12, 16, 12, 16));
+        gamePanel.setBorder(new EmptyBorder(14, 18, 14, 18));
 
+        topPlayerBar = new PlayerBar();
         boardPanel = new BoardPanel(sq -> controller.dispatch(() -> controller.selectSquare(sq)));
+        bottomPlayerBar = new PlayerBar();
 
-        JPanel gameToolbar = new JPanel(new UiTheme.WrapLayout(FlowLayout.LEFT, 8, 4));
-        gameToolbar.setOpaque(false);
-
-        UiTheme.ModernButton backLobbyBtn = UiTheme.createSoftButton("← Lobby", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
-        backLobbyBtn.addActionListener(e -> {
-            controller.dispatch(controller::leaveRoom);
-            showCard(CARD_LOBBY);
-        });
-
-        UiTheme.ModernButton syncBtn = UiTheme.createSoftButton("Sincronizar", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
-        syncBtn.addActionListener(e -> controller.dispatch(controller::refreshActiveRoom));
-
-        offerDrawBtn = UiTheme.createSoftButton("Ofrecer tablas", UiTheme.BG_CARD, UiTheme.TEXT_PRIMARY);
-        offerDrawBtn.setEnabled(false);
-        offerDrawBtn.addActionListener(e -> controller.dispatch(controller::offerDraw));
-
-        acceptDrawBtn = UiTheme.createButton("Aceptar tablas", UiTheme.ACCENT_EMERALD);
-        acceptDrawBtn.setVisible(false);
-        acceptDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(true)));
-
-        declineDrawBtn = UiTheme.createSoftButton("Rechazar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
-        declineDrawBtn.setVisible(false);
-        declineDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(false)));
-
-        resignBtn = UiTheme.createSoftButton("Rendirse", new Color(252, 236, 238), UiTheme.ACCENT_ROSE);
-        resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
-
-        replayBadge = UiTheme.createBadge("MODO REPLAY", UiTheme.ACCENT_BRAND, Color.WHITE);
-        replayBadge.setVisible(false);
-
-        gameToolbar.add(backLobbyBtn);
-        gameToolbar.add(syncBtn);
-        gameToolbar.add(offerDrawBtn);
-        gameToolbar.add(acceptDrawBtn);
-        gameToolbar.add(declineDrawBtn);
-        gameToolbar.add(resignBtn);
-        gameToolbar.add(replayBadge);
-
-        JPanel boardContainer = new JPanel(new BorderLayout(0, 6));
-        boardContainer.setOpaque(false);
-        boardContainer.setMinimumSize(new Dimension(280, 300));
-        boardContainer.add(gameToolbar, BorderLayout.NORTH);
-        boardContainer.add(boardPanel, BorderLayout.CENTER);
+        JPanel boardColumn = new JPanel(new BorderLayout(0, 8));
+        boardColumn.setOpaque(false);
+        boardColumn.setMinimumSize(new Dimension(320, 360));
+        boardColumn.add(topPlayerBar, BorderLayout.NORTH);
+        boardColumn.add(boardPanel, BorderLayout.CENTER);
+        boardColumn.add(bottomPlayerBar, BorderLayout.SOUTH);
 
         historyReplayPanel = new HistoryReplayPanel(controller);
         chatPanel = new ChatPanel(controller);
 
         sideSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, historyReplayPanel, chatPanel);
-        sideSplit.setResizeWeight(0.65);
+        sideSplit.setResizeWeight(0.66);
         sideSplit.setDividerSize(8);
         sideSplit.setBorder(null);
         sideSplit.setBackground(UiTheme.BG_CANVAS);
 
-        mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, boardContainer, sideSplit);
-        mainSplit.setResizeWeight(0.64);
-        mainSplit.setDividerSize(10);
+        mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, boardColumn, sideSplit);
+        mainSplit.setResizeWeight(0.65);
+        mainSplit.setDividerSize(12);
         mainSplit.setBorder(null);
         mainSplit.setBackground(UiTheme.BG_CANVAS);
         mainSplit.setContinuousLayout(true);
@@ -264,9 +255,10 @@ public class ChessFrame extends JFrame implements ClientObserver {
         contentCards.add(authPanel, CARD_AUTH);
         contentCards.add(lobbyPanel, CARD_LOBBY);
         contentCards.add(gamePanel, CARD_GAME);
+        contentCards.add(historyListPanel, CARD_HISTORY);
         add(contentCards, BorderLayout.CENTER);
 
-        // ---- Barra de estado inferior (oculta en AuthPanel para evitar duplicidad) ----
+        // ---- Barra de estado inferior (oculta en AuthPanel) ----
         statusBarLabel = new JLabel("●  Listo.");
         statusBarLabel.setOpaque(true);
         statusBarLabel.setBackground(UiTheme.BG_HEADER);
@@ -274,14 +266,24 @@ public class ChessFrame extends JFrame implements ClientObserver {
         statusBarLabel.setFont(UiTheme.font(Font.PLAIN, 12));
         statusBarLabel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UiTheme.BORDER_SUBTLE),
-                new EmptyBorder(7, 18, 7, 18)
+                new EmptyBorder(6, 18, 6, 18)
         ));
         add(statusBarLabel, BorderLayout.SOUTH);
 
-        clockUiTimer = new Timer(250, e -> refreshClockBadges());
+        clockUiTimer = new Timer(250, e -> refreshPlayerBars());
         clockUiTimer.start();
 
         showCard(CARD_AUTH);
+    }
+
+    private UiTheme.ModernButton createSidebarNavButton(String label) {
+        UiTheme.ModernButton btn = UiTheme.createSoftButton(label, UiTheme.BG_HEADER, UiTheme.TEXT_SECONDARY);
+        btn.setHorizontalAlignment(SwingConstants.LEFT);
+        btn.setBorder(new EmptyBorder(10, 14, 10, 14));
+        btn.setFont(UiTheme.font(Font.BOLD, 13));
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        btn.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return btn;
     }
 
     private void handleSignOut() {
@@ -294,14 +296,14 @@ public class ChessFrame extends JFrame implements ClientObserver {
         showCard(CARD_AUTH);
     }
 
-    private void updateUserBadge(String username, boolean authenticated) {
+    private void updateUserSidebar(String username, boolean authenticated) {
         if (authenticated) {
-            userSessionBadge.setText("● " + username);
-            userSessionBadge.setPillStyle(UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+            sidebarUserLabel.setText("● " + username);
+            sidebarRoleLabel.setText("Cuenta verificada");
             signOutBtn.setText("Cerrar sesión");
         } else {
-            userSessionBadge.setText("○ " + username + " (Invitado)");
-            userSessionBadge.setPillStyle(UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+            sidebarUserLabel.setText("○ " + username);
+            sidebarRoleLabel.setText("Modo invitado");
             signOutBtn.setText("Cambiar cuenta");
         }
         setTitle("Chess Software — " + username
@@ -337,56 +339,65 @@ public class ChessFrame extends JFrame implements ClientObserver {
         boolean isAuth = CARD_AUTH.equals(card);
         boolean isLobby = CARD_LOBBY.equals(card);
         boolean isGame = CARD_GAME.equals(card);
+        boolean isHistory = CARD_HISTORY.equals(card);
 
-        navWrap.setVisible(!isAuth);
-        infoRow.setVisible(isGame);
-        userSessionBadge.setVisible(!isAuth);
-        signOutBtn.setVisible(!isAuth);
+        authTopBar.setVisible(isAuth);
+        sidebar.setVisible(!isAuth);
         statusBarLabel.setVisible(!isAuth);
 
         if (!isAuth) {
-            updateUserBadge(controller.username(), controller.isAuthenticated());
-            navLobbyBtn.setButtonColors(isLobby ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
-                    isLobby ? Color.WHITE : UiTheme.TEXT_SECONDARY);
-            navGameBtn.setButtonColors(isGame ? UiTheme.ACCENT_BRAND : UiTheme.BG_CANVAS,
-                    isGame ? Color.WHITE : UiTheme.TEXT_SECONDARY);
+            updateUserSidebar(controller.username(), controller.isAuthenticated());
+            styleNav(navLobbyBtn, isLobby);
+            styleNav(navGameBtn, isGame);
+            styleNav(navHistoryBtn, isHistory);
             boolean hasLiveGame = controller.activeRoom() != null && controller.activeRoom().isActiveGame();
-            navGameBtn.setText(hasLiveGame && isLobby ? "● Tablero y Partida" : "Tablero y Partida");
+            navGameBtn.setText(hasLiveGame && !isGame ? "● Partida" : "Partida");
         } else {
             setTitle("Chess Software — Acceso");
         }
     }
 
+    private void styleNav(UiTheme.ModernButton btn, boolean active) {
+        btn.setButtonColors(
+                active ? UiTheme.ACCENT_BRAND : UiTheme.BG_HEADER,
+                active ? Color.WHITE : UiTheme.TEXT_SECONDARY
+        );
+    }
+
     public void selectTab(int index) {
         if (index < 0) {
             showCard(CARD_AUTH);
+        } else if (index == 0) {
+            showCard(CARD_LOBBY);
+        } else if (index == 1) {
+            showCard(CARD_GAME);
         } else {
-            showCard(index == 0 ? CARD_LOBBY : CARD_GAME);
+            showCard(CARD_HISTORY);
         }
     }
 
     private void applyResponsiveGameLayout(int width, int height) {
         if (width <= 0 || height <= 0) return;
-        boolean shouldBeVertical = width < 820;
+        boolean shouldBeVertical = width < 760;
         if (shouldBeVertical != verticalLayout) {
             verticalLayout = shouldBeVertical;
             if (verticalLayout) {
                 mainSplit.setOrientation(JSplitPane.VERTICAL_SPLIT);
-                mainSplit.setResizeWeight(0.60);
+                mainSplit.setResizeWeight(0.62);
                 sideSplit.setOrientation(JSplitPane.HORIZONTAL_SPLIT);
                 sideSplit.setResizeWeight(0.55);
                 SwingUtilities.invokeLater(() -> {
-                    mainSplit.setDividerLocation((int) (height * 0.60));
+                    mainSplit.setDividerLocation((int) (height * 0.62));
                     sideSplit.setDividerLocation((int) (width * 0.55));
                 });
             } else {
                 mainSplit.setOrientation(JSplitPane.HORIZONTAL_SPLIT);
-                mainSplit.setResizeWeight(0.64);
+                mainSplit.setResizeWeight(0.65);
                 sideSplit.setOrientation(JSplitPane.VERTICAL_SPLIT);
-                sideSplit.setResizeWeight(0.65);
+                sideSplit.setResizeWeight(0.66);
                 SwingUtilities.invokeLater(() -> {
-                    mainSplit.setDividerLocation((int) (width * 0.64));
-                    sideSplit.setDividerLocation((int) (height * 0.62));
+                    mainSplit.setDividerLocation((int) (width * 0.65));
+                    sideSplit.setDividerLocation((int) (height * 0.64));
                 });
             }
             revalidate();
@@ -396,87 +407,25 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
     @Override
     public void onAuthChanged(String username, boolean authenticated) {
-        runOnEdt(() -> updateUserBadge(username, authenticated));
+        runOnEdt(() -> updateUserSidebar(username, authenticated));
     }
 
     @Override
     public void onRoomsUpdated(List<RoomView> rooms) {
-        runOnEdt(() -> lobbyPanel.updateRooms(rooms));
+        runOnEdt(() -> {
+            lobbyPanel.updateRooms(rooms);
+            historyListPanel.updateRooms(rooms);
+        });
     }
 
     @Override
     public void onActiveRoomUpdated(RoomView room) {
         this.lastRoomSyncEpochMs = System.currentTimeMillis();
         runOnEdt(() -> {
-            updateUserBadge(controller.username(), controller.isAuthenticated());
-            if (room == null) {
-                headerRoomLabel.setText("Sin sala activa — Crea una sala o únete desde el Lobby");
-                headerTurnBadge.setVisible(false);
-                whiteClockBadge.setVisible(false);
-                blackClockBadge.setVisible(false);
-                resignBtn.setEnabled(false);
-                offerDrawBtn.setEnabled(false);
-                acceptDrawBtn.setVisible(false);
-                declineDrawBtn.setVisible(false);
-                navGameBtn.setText("Tablero y Partida");
-                historyReplayPanel.updateLiveRoom(null);
-                chatPanel.updateMessages(List.of());
-                boardPanel.updateState(controller.displayedBoard(), null, List.of(), null, false, false);
-                return;
-            }
+            updateUserSidebar(controller.username(), controller.isAuthenticated());
+            refreshPlayerBars();
 
-            String role = room.isWhite(controller.username()) ? "Blancas"
-                    : (room.isBlack(controller.username()) ? "Negras" : "Espectador");
-
-            headerRoomLabel.setText(String.format("Sala: %s   •   Código: %s   •   %s vs %s   •   Rol: %s",
-                    room.name(),
-                    room.code(),
-                    room.whitePlayer(),
-                    room.blackPlayer() != null ? room.blackPlayer() : "Esperando rival...",
-                    role));
-
-            String statusText = switch (room.status()) {
-                case "WAITING" -> "Esperando rival";
-                case "CHECK" -> "JAQUE • Turno: " + translateTurn(room.turn());
-                case "CHECKMATE" -> "JAQUE MATE • Gana " + room.winner();
-                case "STALEMATE" -> "TABLAS (Ahogado)";
-                case "DRAW" -> room.resultReason() != null ? room.resultReason() : "TABLAS";
-                case "RESIGNED" -> "RENDICIÓN • Gana " + room.winner();
-                case "TIMEOUT" -> "TIEMPO AGOTADO • Gana " + room.winner();
-                case "ABANDONED" -> "ABANDONO • Gana " + room.winner();
-                default -> "Turno: " + translateTurn(room.turn());
-            };
-            headerTurnBadge.setText(statusText);
-            Color badgeBg = switch (room.status()) {
-                case "CHECK", "CHECKMATE", "TIMEOUT", "ABANDONED" -> UiTheme.ACCENT_ROSE;
-                case "WAITING", "STALEMATE", "DRAW" -> UiTheme.ACCENT_SLATE;
-                default -> UiTheme.BADGE_TURN_BG;
-            };
-            Color badgeFg = ("CHECK".equals(room.status())
-                    || "CHECKMATE".equals(room.status())
-                    || "TIMEOUT".equals(room.status())
-                    || "ABANDONED".equals(room.status())
-                    || "WAITING".equals(room.status())
-                    || "STALEMATE".equals(room.status())
-                    || "DRAW".equals(room.status()))
-                    ? Color.WHITE : UiTheme.BADGE_TURN_FG;
-            headerTurnBadge.setPillStyle(badgeBg, badgeFg);
-            headerTurnBadge.setVisible(true);
-
-            boolean isActivePlayer = !room.isSpectator(controller.username()) && room.isActiveGame();
-            resignBtn.setEnabled(isActivePlayer);
-
-            boolean pendingForMe = isActivePlayer && room.hasPendingDrawOfferFor(controller.username());
-            boolean offeredByMe = isActivePlayer && room.hasDrawOfferedBy(controller.username());
-            acceptDrawBtn.setVisible(pendingForMe);
-            declineDrawBtn.setVisible(pendingForMe);
-            offerDrawBtn.setVisible(!pendingForMe);
-            offerDrawBtn.setEnabled(isActivePlayer && !offeredByMe);
-            offerDrawBtn.setText(offeredByMe ? "Tablas ofrecidas..." : "Ofrecer tablas");
-
-            refreshClockBadges();
-
-            boolean flipped = room.isBlack(controller.username());
+            boolean flipped = room != null && room.isBlack(controller.username());
             boardPanel.updateState(
                     controller.displayedBoard(),
                     controller.selectedSquare(),
@@ -489,40 +438,58 @@ public class ChessFrame extends JFrame implements ClientObserver {
             if (!controller.isReplayMode()) {
                 historyReplayPanel.updateLiveRoom(room);
             }
-            chatPanel.updateMessages(room.chat());
-            if (CARD_LOBBY.equals(currentCard)) {
+            chatPanel.updateMessages(room != null ? room.chat() : List.of());
+
+            if (room != null && (CARD_LOBBY.equals(currentCard) || CARD_HISTORY.equals(currentCard))) {
                 showCard(CARD_GAME);
+            } else if (room == null) {
+                navGameBtn.setText("Partida");
             }
         });
     }
 
-    private void refreshClockBadges() {
+    private void refreshPlayerBars() {
         RoomView room = controller.activeRoom();
-        if (room == null || !room.hasClock()) {
-            whiteClockBadge.setVisible(false);
-            blackClockBadge.setVisible(false);
+        if (room == null) {
+            topPlayerBar.setEmpty("Rival");
+            bottomPlayerBar.setEmpty(controller.username());
             return;
         }
+        boolean flipped = room.isBlack(controller.username());
+        MaterialView mat = controller.displayedMaterial();
+
         long elapsed = room.isActiveGame() ? Math.max(0L, System.currentTimeMillis() - lastRoomSyncEpochMs) : 0L;
-        boolean whiteRunning = room.isActiveGame() && "White".equalsIgnoreCase(room.turn());
-        boolean blackRunning = room.isActiveGame() && "Black".equalsIgnoreCase(room.turn());
+        boolean whiteTurn = room.isActiveGame() && "White".equalsIgnoreCase(room.turn());
+        boolean blackTurn = room.isActiveGame() && "Black".equalsIgnoreCase(room.turn());
 
-        long wMs = Math.max(0L, room.whiteTimeMillis() - (whiteRunning ? elapsed : 0L));
-        long bMs = Math.max(0L, room.blackTimeMillis() - (blackRunning ? elapsed : 0L));
+        long wMs = room.hasClock() ? Math.max(0L, room.whiteTimeMillis() - (whiteTurn ? elapsed : 0L)) : -1L;
+        long bMs = room.hasClock() ? Math.max(0L, room.blackTimeMillis() - (blackTurn ? elapsed : 0L)) : -1L;
 
-        whiteClockBadge.setText("Blancas " + formatClock(wMs));
-        blackClockBadge.setText("Negras " + formatClock(bMs));
+        String whiteName = room.whitePlayer() + (room.isWhite(controller.username()) ? " (Tú)" : "");
+        String blackName = room.blackPlayer() != null
+                ? room.blackPlayer() + (room.isBlack(controller.username()) ? " (Tú)" : "")
+                : "Esperando rival...";
 
-        whiteClockBadge.setPillStyle(
-                wMs <= 30_000 && whiteRunning ? UiTheme.ACCENT_ROSE : (whiteRunning ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD),
-                whiteRunning ? Color.WHITE : UiTheme.TEXT_PRIMARY
-        );
-        blackClockBadge.setPillStyle(
-                bMs <= 30_000 && blackRunning ? UiTheme.ACCENT_ROSE : (blackRunning ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD),
-                blackRunning ? Color.WHITE : UiTheme.TEXT_PRIMARY
-        );
-        whiteClockBadge.setVisible(true);
-        blackClockBadge.setVisible(true);
+        String capWhite = formatCaptured(mat != null ? mat.capturedByWhite() : null);
+        String capBlack = formatCaptured(mat != null ? mat.capturedByBlack() : null);
+        int bal = mat != null ? mat.balance() : 0;
+        String advWhite = bal > 0 ? ("+" + bal) : "";
+        String advBlack = bal < 0 ? ("+" + (-bal)) : "";
+
+        if (flipped) {
+            // Jugador abajo = Negras, Rival arriba = Blancas
+            topPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn);
+            bottomPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn);
+        } else {
+            // Jugador abajo = Blancas, Rival arriba = Negras
+            topPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn);
+            bottomPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn);
+        }
+    }
+
+    private static String formatCaptured(List<String> pieces) {
+        if (pieces == null || pieces.isEmpty()) return "";
+        return String.join(" ", pieces);
     }
 
     private static String formatClock(long millis) {
@@ -535,8 +502,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
     @Override
     public void onReplayUpdated(HistoryView history, int currentStepIndex, boolean active) {
         runOnEdt(() -> {
-            replayBadge.setVisible(active);
             historyReplayPanel.updateReplay(history, currentStepIndex, active);
+            refreshPlayerBars();
             RoomView room = controller.activeRoom();
             boolean flipped = room != null && room.isBlack(controller.username());
             boardPanel.updateState(
@@ -583,15 +550,88 @@ public class ChessFrame extends JFrame implements ClientObserver {
         });
     }
 
-    private String translateTurn(String turn) {
-        return "Black".equalsIgnoreCase(turn) ? "Negras" : "Blancas";
-    }
-
     private void runOnEdt(Runnable task) {
         if (SwingUtilities.isEventDispatchThread()) {
             task.run();
         } else {
             SwingUtilities.invokeLater(task);
+        }
+    }
+
+    /**
+     * Barra compacta de jugador (color, nombre, piezas capturadas, ventaja y reloj)
+     * anclada directamente encima y debajo del tablero al estilo Chess.com.
+     */
+    private static class PlayerBar extends UiTheme.RoundedPanel {
+        private final JLabel colorDot;
+        private final JLabel nameLabel;
+        private final JLabel capturedLabel;
+        private final JLabel advantageLabel;
+        private final UiTheme.PillBadge clockBadge;
+
+        PlayerBar() {
+            super(12, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, false);
+            setLayout(new BorderLayout(10, 0));
+            setBorder(new EmptyBorder(7, 14, 7, 14));
+
+            JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            left.setOpaque(false);
+
+            colorDot = new JLabel("○");
+            colorDot.setFont(UiTheme.font(Font.BOLD, 14));
+            colorDot.setForeground(UiTheme.TEXT_SECONDARY);
+
+            nameLabel = new JLabel("—");
+            nameLabel.setFont(UiTheme.font(Font.BOLD, 13));
+            nameLabel.setForeground(UiTheme.TEXT_PRIMARY);
+
+            capturedLabel = new JLabel("");
+            capturedLabel.setFont(UiTheme.symbolFont(14));
+            capturedLabel.setForeground(UiTheme.TEXT_SECONDARY);
+
+            advantageLabel = new JLabel("");
+            advantageLabel.setFont(UiTheme.font(Font.BOLD, 12));
+            advantageLabel.setForeground(UiTheme.STATUS_OK);
+
+            left.add(colorDot);
+            left.add(nameLabel);
+            left.add(capturedLabel);
+            left.add(advantageLabel);
+
+            clockBadge = UiTheme.createBadge("10:00", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+            clockBadge.setFont(new Font("Consolas", Font.BOLD, 14));
+            clockBadge.setVisible(false);
+
+            add(left, BorderLayout.CENTER);
+            add(clockBadge, BorderLayout.EAST);
+        }
+
+        void setEmpty(String placeholderName) {
+            colorDot.setText("○");
+            nameLabel.setText(placeholderName);
+            capturedLabel.setText("");
+            advantageLabel.setText("");
+            clockBadge.setVisible(false);
+        }
+
+        void update(boolean isWhiteSide, String name, String captured, String advantage, long clockMs, boolean running) {
+            colorDot.setText(isWhiteSide ? "○" : "●");
+            colorDot.setForeground(isWhiteSide ? UiTheme.ACCENT_CODE_TEXT : UiTheme.TEXT_PRIMARY);
+            nameLabel.setText(name);
+            capturedLabel.setText(captured);
+            advantageLabel.setText(advantage);
+
+            if (clockMs >= 0) {
+                clockBadge.setText(formatClock(clockMs));
+                Color bg = (running && clockMs <= 30_000)
+                        ? UiTheme.ACCENT_ROSE
+                        : (running ? UiTheme.ACCENT_BRAND : UiTheme.BG_SUBCARD);
+                Color fg = running ? Color.WHITE : UiTheme.TEXT_PRIMARY;
+                clockBadge.setPillStyle(bg, fg);
+                clockBadge.setVisible(true);
+            } else {
+                clockBadge.setVisible(false);
+            }
         }
     }
 }
