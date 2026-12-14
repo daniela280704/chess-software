@@ -217,10 +217,21 @@ class JavalinIntegrationTest {
 
     @Test
     void authRegisterLoginProtectedActionsAndMutualDrawOverHttp() throws Exception {
-        // 1. Registrar cuenta Elena
-        HttpResponse<String> regRes = post("/api/auth/register", "{\"username\":\"ElenaAuth\",\"password\":\"secreto99\"}");
+        // 1. Registrar cuenta Elena con palabra de recuperación
+        HttpResponse<String> regRes = post("/api/auth/register",
+                "{\"username\":\"ElenaAuth\",\"password\":\"secreto99\",\"recoveryWord\":\"Mascota\"}");
         assertEquals(201, regRes.statusCode());
         String elenaToken = gson.fromJson(regRes.body(), JsonObject.class).get("token").getAsString();
+
+        // 1b. Recuperación de contraseña vía POST /api/auth/reset-password
+        HttpResponse<String> badReset = post("/api/auth/reset-password",
+                "{\"username\":\"ElenaAuth\",\"recoveryWord\":\"Otra\",\"newPassword\":\"nueva123\"}");
+        assertEquals(401, badReset.statusCode());
+        HttpResponse<String> goodReset = post("/api/auth/reset-password",
+                "{\"username\":\"ElenaAuth\",\"recoveryWord\":\"mascota\",\"newPassword\":\"nueva123\"}");
+        assertEquals(200, goodReset.statusCode());
+        elenaToken = gson.fromJson(goodReset.body(), JsonObject.class).get("token").getAsString();
+        assertEquals(200, post("/api/auth/login", "{\"username\":\"ElenaAuth\",\"password\":\"nueva123\"}").statusCode());
 
         // 2. Verificar /api/auth/me con Bearer token
         HttpResponse<String> meRes = getWithToken("/api/auth/me", elenaToken);

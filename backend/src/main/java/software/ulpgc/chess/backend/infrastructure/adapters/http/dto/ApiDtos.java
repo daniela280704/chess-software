@@ -24,7 +24,8 @@ public final class ApiDtos {
     }
 
     // ---- Requests ----
-    public record AuthRequest(String username, String password) {}
+    public record AuthRequest(String username, String password, String recoveryWord) {}
+    public record ResetPasswordRequest(String username, String recoveryWord, String newPassword) {}
     public record CreateRoomRequest(String name, String player, Long initialTimeSeconds, Long incrementSeconds) {}
     public record JoinRoomRequest(String player, boolean spectator) {}
     public record JoinByCodeRequest(String code, String player, boolean spectator) {}

@@ -25,6 +25,7 @@ import software.ulpgc.chess.backend.architecture.usecases.LoginUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.MakeMoveUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.RegisterUserUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.ResignGameUseCase;
+import software.ulpgc.chess.backend.architecture.usecases.ResetPasswordUseCase;
 import software.ulpgc.chess.backend.architecture.usecases.SendChatMessageUseCase;
 import software.ulpgc.chess.backend.infrastructure.adapters.http.dto.ApiDtos;
 import software.ulpgc.chess.backend.infrastructure.adapters.ws.WebSocketRoomEventPublisher;
@@ -55,6 +56,7 @@ public class JavalinHttpServer {
     private final SendChatMessageUseCase sendChatMessageUseCase;
     private final RegisterUserUseCase registerUserUseCase;
     private final LoginUserUseCase loginUserUseCase;
+    private final ResetPasswordUseCase resetPasswordUseCase;
     private final CheckGameClockUseCase checkGameClockUseCase;
     private final UserRepository userRepository;
     private final TokenService tokenService;
@@ -76,6 +78,7 @@ public class JavalinHttpServer {
             SendChatMessageUseCase sendChatMessageUseCase,
             RegisterUserUseCase registerUserUseCase,
             LoginUserUseCase loginUserUseCase,
+            ResetPasswordUseCase resetPasswordUseCase,
             CheckGameClockUseCase checkGameClockUseCase,
             UserRepository userRepository,
             TokenService tokenService,
@@ -93,6 +96,7 @@ public class JavalinHttpServer {
         this.sendChatMessageUseCase = sendChatMessageUseCase;
         this.registerUserUseCase = registerUserUseCase;
         this.loginUserUseCase = loginUserUseCase;
+        this.resetPasswordUseCase = resetPasswordUseCase;
         this.checkGameClockUseCase = checkGameClockUseCase;
         this.userRepository = userRepository;
         this.tokenService = tokenService;
@@ -149,6 +153,7 @@ public class JavalinHttpServer {
                                 "GET /api/health",
                                 "POST /api/auth/register",
                                 "POST /api/auth/login",
+                                "POST /api/auth/reset-password",
                                 "GET /api/auth/me",
                                 "GET /api/rooms",
                                 "POST /api/rooms",
@@ -171,13 +176,20 @@ public class JavalinHttpServer {
         // ---- Auth ----
         javalin.post("/api/auth/register", ctx -> execute(ctx, input -> {
             ApiDtos.AuthRequest req = parseBody(input.body(), ApiDtos.AuthRequest.class);
-            RegisterUserUseCase.AuthSession session = registerUserUseCase.execute(req.username(), req.password());
+            RegisterUserUseCase.AuthSession session = registerUserUseCase.execute(req.username(), req.password(), req.recoveryWord());
             return Operation.Output.json(201, gson.toJson(new ApiDtos.AuthResponse(session.username(), session.token())));
         }));
 
         javalin.post("/api/auth/login", ctx -> execute(ctx, input -> {
             ApiDtos.AuthRequest req = parseBody(input.body(), ApiDtos.AuthRequest.class);
             RegisterUserUseCase.AuthSession session = loginUserUseCase.execute(req.username(), req.password());
+            return Operation.Output.json(200, gson.toJson(new ApiDtos.AuthResponse(session.username(), session.token())));
+        }));
+
+        javalin.post("/api/auth/reset-password", ctx -> execute(ctx, input -> {
+            ApiDtos.ResetPasswordRequest req = parseBody(input.body(), ApiDtos.ResetPasswordRequest.class);
+            RegisterUserUseCase.AuthSession session = resetPasswordUseCase.execute(
+                    req.username(), req.recoveryWord(), req.newPassword());
             return Operation.Output.json(200, gson.toJson(new ApiDtos.AuthResponse(session.username(), session.token())));
         }));
 

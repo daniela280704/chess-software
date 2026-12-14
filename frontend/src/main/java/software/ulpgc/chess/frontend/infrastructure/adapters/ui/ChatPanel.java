@@ -44,7 +44,7 @@ public class ChatPanel extends UiTheme.RoundedPanel {
         inputRow.setOpaque(false);
         inputField = UiTheme.createTextField("", "Escribe un mensaje...");
 
-        UiTheme.ModernButton sendBtn = UiTheme.createButton("Enviar", UiTheme.ACCENT_INDIGO);
+        UiTheme.ModernButton sendBtn = UiTheme.createButton("Enviar", UiTheme.ACCENT_BRAND);
 
         Runnable sendAction = () -> {
             String msg = inputField.getText();

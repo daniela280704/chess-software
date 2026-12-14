@@ -84,8 +84,12 @@ public class ChessClientController {
     }
 
     public boolean register(String user, String password) {
+        return register(user, password, null);
+    }
+
+    public boolean register(String user, String password, String recoveryWord) {
         try {
-            AuthSessionView session = service.register(user, password);
+            AuthSessionView session = service.register(user, password, recoveryWord);
             this.username = session.username();
             this.authenticated = true;
             service.setAuthToken(session.token());
@@ -93,7 +97,7 @@ public class ChessClientController {
             notifyStatus("Cuenta registrada e iniciada sesión como " + session.username(), false);
             return true;
         } catch (Exception e) {
-            notifyStatus("No se pudo registrar la cuenta: " + e.getMessage(), true);
+            notifyStatus(e.getMessage(), true);
             return false;
         }
     }
@@ -108,7 +112,22 @@ public class ChessClientController {
             notifyStatus("Sesión iniciada como " + session.username(), false);
             return true;
         } catch (Exception e) {
-            notifyStatus("Error al iniciar sesión: " + e.getMessage(), true);
+            notifyStatus(e.getMessage(), true);
+            return false;
+        }
+    }
+
+    public boolean resetPassword(String user, String recoveryWord, String newPassword) {
+        try {
+            AuthSessionView session = service.resetPassword(user, recoveryWord, newPassword);
+            this.username = session.username();
+            this.authenticated = true;
+            service.setAuthToken(session.token());
+            notifyAuthChanged();
+            notifyStatus("Contraseña restablecida e iniciada sesión como " + session.username(), false);
+            return true;
+        } catch (Exception e) {
+            notifyStatus(e.getMessage(), true);
             return false;
         }
     }

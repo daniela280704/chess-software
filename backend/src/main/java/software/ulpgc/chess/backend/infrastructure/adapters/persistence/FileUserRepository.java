@@ -24,7 +24,14 @@ import java.util.Optional;
  */
 public class FileUserRepository implements UserRepository {
 
-    private record PersistedUser(String username, String passwordHash, String salt, String createdAt) {}
+    private record PersistedUser(
+            String username,
+            String passwordHash,
+            String salt,
+            String recoveryHash,
+            String recoverySalt,
+            String createdAt
+    ) {}
 
     private static final Type LIST_TYPE = new TypeToken<List<PersistedUser>>() {}.getType();
 
@@ -49,6 +56,8 @@ public class FileUserRepository implements UserRepository {
                 account.username(),
                 account.passwordHash(),
                 account.salt(),
+                account.recoveryHash(),
+                account.recoverySalt(),
                 account.createdAt().toString()
         ));
         writeMap(map);
@@ -69,7 +78,14 @@ public class FileUserRepository implements UserRepository {
     }
 
     private UserAccount toDomain(PersistedUser u) {
-        return new UserAccount(u.username(), u.passwordHash(), u.salt(), Instant.parse(u.createdAt()));
+        return new UserAccount(
+                u.username(),
+                u.passwordHash(),
+                u.salt(),
+                u.recoveryHash(),
+                u.recoverySalt(),
+                Instant.parse(u.createdAt())
+        );
     }
 
     private Map<String, PersistedUser> loadMap() {

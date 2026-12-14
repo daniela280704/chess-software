@@ -43,8 +43,13 @@ public class HttpChessServiceAdapter implements ChessServicePort {
     }
 
     @Override
-    public AuthSessionView register(String username, String password) {
-        Map<String, Object> body = Map.of("username", username, "password", password);
+    public AuthSessionView register(String username, String password, String recoveryWord) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("username", username);
+        body.put("password", password);
+        if (recoveryWord != null && !recoveryWord.isBlank()) {
+            body.put("recoveryWord", recoveryWord);
+        }
         return gson.fromJson(sendPost("/api/auth/register", body), AuthSessionView.class);
     }
 
@@ -52,6 +57,16 @@ public class HttpChessServiceAdapter implements ChessServicePort {
     public AuthSessionView login(String username, String password) {
         Map<String, Object> body = Map.of("username", username, "password", password);
         return gson.fromJson(sendPost("/api/auth/login", body), AuthSessionView.class);
+    }
+
+    @Override
+    public AuthSessionView resetPassword(String username, String recoveryWord, String newPassword) {
+        Map<String, Object> body = Map.of(
+                "username", username,
+                "recoveryWord", recoveryWord,
+                "newPassword", newPassword
+        );
+        return gson.fromJson(sendPost("/api/auth/reset-password", body), AuthSessionView.class);
     }
 
     @Override
