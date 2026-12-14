@@ -8,6 +8,8 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -41,27 +43,44 @@ public class LobbyPanel extends JPanel {
     private final UiTheme.ModernButton filterLiveBtn;
     private final DefaultTableModel tableModel;
     private final JTable roomsTable;
+    private final JScrollPane tableScroll;
+    private final UiTheme.RoundedPanel tableCard;
+    private final UiTheme.RoundedPanel newGameCard;
+    private final UiTheme.RoundedPanel joinCodeCard;
+    private final JPanel rightColumn;
+    private final JPanel compactBody;
+    private final JScrollPane compactScroll;
+    private final JPanel compactCardsRow;
+
+    private static final int[] COL_WIDTHS = {84, 174, 70, 70, 64, 108, 72};
+    private static final int MIN_TABLE_WIDTH = 576;
 
     private int selectedPresetIndex = 3; // 10+0 Rápida por defecto
     private RoomFilter currentFilter = RoomFilter.ALL;
     private List<RoomView> allRooms = List.of();
     private List<RoomView> visibleRooms = List.of();
+    private int layoutMode = -1; // 0 = ancho (2 cols), 1 = compacto (tabla arriba + tarjetas lado a lado), 2 = estrecho (todo apilado)
 
     public LobbyPanel(ChessClientController controller) {
         this.controller = controller;
         setLayout(new BorderLayout(16, 0));
         setBackground(UiTheme.BG_CANVAS);
-        setBorder(new EmptyBorder(18, 20, 18, 20));
+        setBorder(new EmptyBorder(16, 18, 16, 18));
 
         // ============================================================
-        // COLUMNA IZQUIERDA (Principal): Salas activas con filtros
+        // TARJETA PRINCIPAL: Salas activas con cabecera en 2 filas (nunca se solapa)
         // ============================================================
-        UiTheme.RoundedPanel tableCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
-        tableCard.setLayout(new BorderLayout(10, 12));
-        tableCard.setBorder(new EmptyBorder(16, 18, 16, 18));
+        tableCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
+        tableCard.setLayout(new BorderLayout(10, 10));
+        tableCard.setBorder(new EmptyBorder(14, 16, 14, 16));
 
-        JPanel tableTopBar = new JPanel(new BorderLayout(10, 0));
-        tableTopBar.setOpaque(false);
+        JPanel tableHeader = new JPanel();
+        tableHeader.setLayout(new BoxLayout(tableHeader, BoxLayout.Y_AXIS));
+        tableHeader.setOpaque(false);
+
+        JPanel titleRow = new JPanel(new BorderLayout(10, 0));
+        titleRow.setOpaque(false);
+        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel titleGroup = new JPanel();
         titleGroup.setLayout(new BoxLayout(titleGroup, BoxLayout.Y_AXIS));
@@ -76,8 +95,20 @@ public class LobbyPanel extends JPanel {
         titleGroup.add(Box.createVerticalStrut(2));
         titleGroup.add(tableSub);
 
-        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        refreshBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
+        refreshBtn.setFont(UiTheme.font(Font.BOLD, 11));
+        refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
+        JPanel refreshWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        refreshWrap.setOpaque(false);
+        refreshWrap.add(refreshBtn);
+
+        titleRow.add(titleGroup, BorderLayout.CENTER);
+        titleRow.add(refreshWrap, BorderLayout.EAST);
+
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         filterBar.setOpaque(false);
+        filterBar.setAlignmentX(Component.LEFT_ALIGNMENT);
         filterAllBtn = createFilterPill("Todas", true);
         filterWaitingBtn = createFilterPill("Esperando", false);
         filterLiveBtn = createFilterPill("En curso", false);
@@ -86,20 +117,14 @@ public class LobbyPanel extends JPanel {
         filterWaitingBtn.addActionListener(e -> setFilter(RoomFilter.WAITING));
         filterLiveBtn.addActionListener(e -> setFilter(RoomFilter.LIVE));
 
-        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        refreshBtn.setBorder(new EmptyBorder(6, 11, 6, 11));
-        refreshBtn.setFont(UiTheme.font(Font.BOLD, 11));
-        refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
-
         filterBar.add(filterAllBtn);
         filterBar.add(filterWaitingBtn);
         filterBar.add(filterLiveBtn);
-        filterBar.add(Box.createHorizontalStrut(4));
-        filterBar.add(refreshBtn);
 
-        tableTopBar.add(titleGroup, BorderLayout.WEST);
-        tableTopBar.add(filterBar, BorderLayout.EAST);
-        tableCard.add(tableTopBar, BorderLayout.NORTH);
+        tableHeader.add(titleRow);
+        tableHeader.add(Box.createVerticalStrut(8));
+        tableHeader.add(filterBar);
+        tableCard.add(tableHeader, BorderLayout.NORTH);
 
         String[] columns = {"Código", "Sala", "Blancas", "Negras", "Reloj", "Estado", "Jugadas"};
         tableModel = new DefaultTableModel(columns, 0) {
@@ -128,10 +153,7 @@ public class LobbyPanel extends JPanel {
         roomsTable.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE));
         roomsTable.getTableHeader().setPreferredSize(new Dimension(0, 34));
         roomsTable.setDefaultRenderer(Object.class, new ModernTableCellRenderer());
-        int[] colWidths = {84, 174, 70, 70, 64, 108, 72};
-        for (int i = 0; i < colWidths.length; i++) {
-            roomsTable.getColumnModel().getColumn(i).setPreferredWidth(colWidths[i]);
-        }
+        applyColumnWidths();
 
         roomsTable.addMouseListener(new MouseAdapter() {
             @Override
@@ -147,10 +169,16 @@ public class LobbyPanel extends JPanel {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(roomsTable);
-        scroll.getViewport().setBackground(UiTheme.BG_CARD);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
-        tableCard.add(scroll, BorderLayout.CENTER);
+        tableScroll = new JScrollPane(roomsTable);
+        tableScroll.getViewport().setBackground(UiTheme.BG_CARD);
+        tableScroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
+        tableScroll.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updateTableResizeMode();
+            }
+        });
+        tableCard.add(tableScroll, BorderLayout.CENTER);
 
         JPanel tableActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
         tableActions.setOpaque(false);
@@ -173,15 +201,15 @@ public class LobbyPanel extends JPanel {
         tableCard.add(tableActions, BorderLayout.SOUTH);
 
         // ============================================================
-        // COLUMNA DERECHA (~315px): Panel rápido "Nueva partida" + "Unirse por código"
+        // TARJETAS DE ACCIÓN: "Nueva partida" + "Unirse por código"
         // ============================================================
-        JPanel rightColumn = new JPanel();
+        rightColumn = new JPanel();
         rightColumn.setLayout(new BoxLayout(rightColumn, BoxLayout.Y_AXIS));
         rightColumn.setOpaque(false);
-        rightColumn.setPreferredSize(new Dimension(320, 0));
+        rightColumn.setPreferredSize(new Dimension(304, 0));
 
         // Tarjeta Nueva partida
-        UiTheme.RoundedPanel newGameCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
+        newGameCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         newGameCard.setLayout(new BoxLayout(newGameCard, BoxLayout.Y_AXIS));
         newGameCard.setBorder(new EmptyBorder(16, 18, 16, 18));
         newGameCard.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -243,7 +271,7 @@ public class LobbyPanel extends JPanel {
         newGameCard.add(createBtn);
 
         // Tarjeta Unirse por código
-        UiTheme.RoundedPanel joinCodeCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
+        joinCodeCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         joinCodeCard.setLayout(new BoxLayout(joinCodeCard, BoxLayout.Y_AXIS));
         joinCodeCard.setBorder(new EmptyBorder(16, 18, 16, 18));
         joinCodeCard.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -279,13 +307,96 @@ public class LobbyPanel extends JPanel {
         joinCodeCard.add(Box.createVerticalStrut(10));
         joinCodeCard.add(codeButtons);
 
-        rightColumn.add(newGameCard);
-        rightColumn.add(Box.createVerticalStrut(14));
-        rightColumn.add(joinCodeCard);
-        rightColumn.add(Box.createVerticalGlue());
+        compactCardsRow = new JPanel(new GridLayout(1, 2, 14, 0));
+        compactCardsRow.setOpaque(false);
+        compactCardsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        add(tableCard, BorderLayout.CENTER);
-        add(rightColumn, BorderLayout.EAST);
+        compactBody = new JPanel();
+        compactBody.setLayout(new BoxLayout(compactBody, BoxLayout.Y_AXIS));
+        compactBody.setBackground(UiTheme.BG_CANVAS);
+        compactBody.setBorder(new EmptyBorder(0, 0, 8, 4));
+
+        compactScroll = new JScrollPane(compactBody,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        compactScroll.setBorder(null);
+        compactScroll.getViewport().setBackground(UiTheme.BG_CANVAS);
+        compactScroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        applyResponsiveMode(1000);
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                applyResponsiveMode(getWidth());
+            }
+        });
+    }
+
+    private void applyColumnWidths() {
+        for (int i = 0; i < COL_WIDTHS.length; i++) {
+            roomsTable.getColumnModel().getColumn(i).setPreferredWidth(COL_WIDTHS[i]);
+            roomsTable.getColumnModel().getColumn(i).setMinWidth(Math.min(54, COL_WIDTHS[i]));
+        }
+    }
+
+    private void updateTableResizeMode() {
+        int vpWidth = tableScroll.getViewport().getWidth();
+        if (vpWidth <= 0) return;
+        int desired = vpWidth < MIN_TABLE_WIDTH ? JTable.AUTO_RESIZE_OFF : JTable.AUTO_RESIZE_ALL_COLUMNS;
+        if (roomsTable.getAutoResizeMode() != desired) {
+            roomsTable.setAutoResizeMode(desired);
+            applyColumnWidths();
+        }
+    }
+
+    private void applyResponsiveMode(int width) {
+        if (width <= 0) return;
+        int targetMode = width >= 880 ? 0 : (width >= 600 ? 1 : 2);
+        if (targetMode == layoutMode) return;
+        layoutMode = targetMode;
+
+        removeAll();
+        rightColumn.removeAll();
+        compactBody.removeAll();
+        compactCardsRow.removeAll();
+
+        if (layoutMode == 0) {
+            // Modo escritorio ancho: 2 columnas (tabla izquierda + panel derecho)
+            tableCard.setPreferredSize(null);
+            tableCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+            newGameCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
+            joinCodeCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 180));
+
+            rightColumn.add(newGameCard);
+            rightColumn.add(Box.createVerticalStrut(14));
+            rightColumn.add(joinCodeCard);
+            rightColumn.add(Box.createVerticalGlue());
+
+            add(tableCard, BorderLayout.CENTER);
+            add(rightColumn, BorderLayout.EAST);
+        } else {
+            // Modo compacto / media pantalla: tabla a ancho completo arriba + tarjetas debajo
+            tableCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            tableCard.setPreferredSize(new Dimension(0, 310));
+            tableCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 360));
+            newGameCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+            joinCodeCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+
+            compactCardsRow.setLayout(layoutMode == 1
+                    ? new GridLayout(1, 2, 14, 0)
+                    : new GridLayout(2, 1, 0, 12));
+            compactCardsRow.add(newGameCard);
+            compactCardsRow.add(joinCodeCard);
+
+            compactBody.add(tableCard);
+            compactBody.add(Box.createVerticalStrut(14));
+            compactBody.add(compactCardsRow);
+
+            add(compactScroll, BorderLayout.CENTER);
+        }
+        revalidate();
+        repaint();
+        SwingUtilities.invokeLater(this::updateTableResizeMode);
     }
 
     private void selectPreset(int index) {
