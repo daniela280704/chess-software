@@ -23,16 +23,20 @@ public class FakeChessServicePort implements ChessServicePort {
 
     private final Map<String, Room> rooms = new LinkedHashMap<>();
     private final Map<String, String> users = new LinkedHashMap<>();
+    private final Map<String, String> recoveryWords = new LinkedHashMap<>();
     private final MoveValidator validator = MoveValidator.standard();
     private String authToken;
     private int seq = 1;
 
     @Override
-    public AuthSessionView register(String username, String password) {
+    public AuthSessionView register(String username, String password, String recoveryWord) {
         if (users.containsKey(username)) {
             throw new BackendApiException(409, "USER_ALREADY_EXISTS", "Usuario ya existe");
         }
         users.put(username, password);
+        if (recoveryWord != null && !recoveryWord.isBlank()) {
+            recoveryWords.put(username, recoveryWord.trim().toLowerCase());
+        }
         return new AuthSessionView(username, "fake-token-" + username);
     }
 
@@ -42,6 +46,17 @@ public class FakeChessServicePort implements ChessServicePort {
         if (stored == null || !stored.equals(password)) {
             throw new BackendApiException(401, "UNAUTHORIZED", "Credenciales incorrectas");
         }
+        return new AuthSessionView(username, "fake-token-" + username);
+    }
+
+    @Override
+    public AuthSessionView resetPassword(String username, String recoveryWord, String newPassword) {
+        String storedRecovery = recoveryWords.get(username);
+        if (storedRecovery == null || recoveryWord == null
+                || !storedRecovery.equals(recoveryWord.trim().toLowerCase())) {
+            throw new BackendApiException(401, "UNAUTHORIZED", "Usuario o palabra de recuperación incorrectos");
+        }
+        users.put(username, newPassword);
         return new AuthSessionView(username, "fake-token-" + username);
     }
 

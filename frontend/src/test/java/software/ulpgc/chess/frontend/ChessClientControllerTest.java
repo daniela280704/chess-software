@@ -156,8 +156,8 @@ class ChessClientControllerTest {
         ChessClientController whiteClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Invitado");
         ChessClientController blackClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Rival");
 
-        // 1. Registro, token Bearer y logout/login
-        assertTrue(whiteClient.register("ElenaPro", "pass1234"));
+        // 1. Registro con palabra de recuperación, token Bearer, logout, recuperación y login
+        assertTrue(whiteClient.register("ElenaPro", "pass1234", "GranCanaria"));
         assertTrue(whiteClient.isAuthenticated());
         assertEquals("ElenaPro", whiteClient.username());
         assertNotNull(fakeBackend.currentAuthToken());
@@ -165,7 +165,11 @@ class ChessClientControllerTest {
         whiteClient.logout();
         assertFalse(whiteClient.isAuthenticated());
         assertNull(fakeBackend.currentAuthToken());
-        assertTrue(whiteClient.login("ElenaPro", "pass1234"));
+        assertFalse(whiteClient.resetPassword("ElenaPro", "Erronea", "nuevaPass"));
+        assertTrue(whiteClient.resetPassword("ElenaPro", "grancanaria", "nuevaPass"));
+        assertTrue(whiteClient.isAuthenticated());
+        whiteClient.logout();
+        assertTrue(whiteClient.login("ElenaPro", "nuevaPass"));
         assertTrue(whiteClient.isAuthenticated());
 
         // 2. Subcoronación a Caballo (N) mediante el puerto PromotionChooser

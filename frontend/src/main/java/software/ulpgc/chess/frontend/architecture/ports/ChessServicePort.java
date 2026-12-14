@@ -11,9 +11,15 @@ import java.util.List;
  */
 public interface ChessServicePort {
 
-    AuthSessionView register(String username, String password);
+    default AuthSessionView register(String username, String password) {
+        return register(username, password, null);
+    }
+
+    AuthSessionView register(String username, String password, String recoveryWord);
 
     AuthSessionView login(String username, String password);
+
+    AuthSessionView resetPassword(String username, String recoveryWord, String newPassword);
 
     void setAuthToken(String token);
 

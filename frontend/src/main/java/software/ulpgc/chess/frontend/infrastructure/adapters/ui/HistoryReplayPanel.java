@@ -73,7 +73,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         moveList.setForeground(UiTheme.TEXT_PRIMARY);
         moveList.setFont(new Font("Consolas", Font.PLAIN, 12));
         moveList.setFixedCellHeight(24);
-        moveList.setSelectionBackground(UiTheme.ACCENT_INDIGO);
+        moveList.setSelectionBackground(UiTheme.ACCENT_BRAND);
         moveList.setSelectionForeground(Color.WHITE);
         moveList.setBorder(new EmptyBorder(4, 6, 4, 6));
         moveList.addListSelectionListener(e -> {
@@ -116,7 +116,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         navButtons.add(btnNext);
         navButtons.add(btnLast);
 
-        btnToggleReplay = UiTheme.createButton("Abrir Replay / Histórico", UiTheme.ACCENT_AMBER);
+        btnToggleReplay = UiTheme.createSoftButton("Abrir Replay / Histórico", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         btnToggleReplay.addActionListener(e -> {
             if (controller.isReplayMode()) {
                 controller.exitReplay();
@@ -156,7 +156,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         updatingList = false;
         replayStepLabel.setText("En directo  •  " + (moves == null ? 0 : moves.size()) + " jugadas");
         btnToggleReplay.setText("Abrir Replay / Histórico");
-        btnToggleReplay.setButtonColors(UiTheme.ACCENT_AMBER, Color.WHITE);
+        btnToggleReplay.setButtonColors(UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         setReplayButtonsEnabled(false);
     }
 
@@ -185,7 +185,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         updateMaterial(current.material());
         replayStepLabel.setText("REPLAY  •  Jugada " + safe + " de " + (history.steps().size() - 1));
         btnToggleReplay.setText("Salir de Replay (volver a directo)");
-        btnToggleReplay.setButtonColors(UiTheme.ACCENT_INDIGO, Color.WHITE);
+        btnToggleReplay.setButtonColors(UiTheme.ACCENT_BRAND, Color.WHITE);
         setReplayButtonsEnabled(true);
     }
 
