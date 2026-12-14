@@ -8,6 +8,8 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
@@ -23,9 +25,13 @@ public class HistoryListPanel extends JPanel {
     private final ChessClientController controller;
     private final DefaultTableModel tableModel;
     private final JTable table;
+    private final JScrollPane tableScroll;
     private final UiTheme.ModernButton filterAllBtn;
     private final UiTheme.ModernButton filterFinishedBtn;
     private final UiTheme.ModernButton filterActiveBtn;
+
+    private static final int[] COL_WIDTHS = {84, 154, 136, 54, 112, 64, 72};
+    private static final int MIN_TABLE_WIDTH = 620;
 
     private List<RoomView> allRooms = List.of();
     private List<RoomView> filteredRooms = List.of();
@@ -41,9 +47,14 @@ public class HistoryListPanel extends JPanel {
         card.setLayout(new BorderLayout(12, 12));
         card.setBorder(new EmptyBorder(16, 18, 16, 18));
 
-        // ---- Cabecera con título, filtros y botón Actualizar ----
-        JPanel topBar = new JPanel(new BorderLayout(12, 0));
+        // ---- Cabecera en 2 filas (evita cualquier solape al estrechar la ventana) ----
+        JPanel topBar = new JPanel();
+        topBar.setLayout(new BoxLayout(topBar, BoxLayout.Y_AXIS));
         topBar.setOpaque(false);
+
+        JPanel titleRow = new JPanel(new BorderLayout(10, 0));
+        titleRow.setOpaque(false);
+        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel titleBox = new JPanel();
         titleBox.setLayout(new BoxLayout(titleBox, BoxLayout.Y_AXIS));
@@ -58,8 +69,20 @@ public class HistoryListPanel extends JPanel {
         titleBox.add(Box.createVerticalStrut(2));
         titleBox.add(subtitle);
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        refreshBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
+        refreshBtn.setFont(UiTheme.font(Font.BOLD, 11));
+        refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
+        JPanel refreshWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        refreshWrap.setOpaque(false);
+        refreshWrap.add(refreshBtn);
+
+        titleRow.add(titleBox, BorderLayout.CENTER);
+        titleRow.add(refreshWrap, BorderLayout.EAST);
+
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         controls.setOpaque(false);
+        controls.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         filterAllBtn = createFilterPill("Todas", true);
         filterFinishedBtn = createFilterPill("Finalizadas", false);
@@ -69,19 +92,13 @@ public class HistoryListPanel extends JPanel {
         filterFinishedBtn.addActionListener(e -> setFilter(Filter.FINISHED));
         filterActiveBtn.addActionListener(e -> setFilter(Filter.ACTIVE));
 
-        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        refreshBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
-        refreshBtn.setFont(UiTheme.font(Font.BOLD, 11));
-        refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
-
         controls.add(filterAllBtn);
         controls.add(filterFinishedBtn);
         controls.add(filterActiveBtn);
-        controls.add(Box.createHorizontalStrut(6));
-        controls.add(refreshBtn);
 
-        topBar.add(titleBox, BorderLayout.WEST);
-        topBar.add(controls, BorderLayout.EAST);
+        topBar.add(titleRow);
+        topBar.add(Box.createVerticalStrut(8));
+        topBar.add(controls);
         card.add(topBar, BorderLayout.NORTH);
 
         // ---- Tabla de partidas ----
@@ -112,10 +129,7 @@ public class HistoryListPanel extends JPanel {
         table.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE));
         table.getTableHeader().setPreferredSize(new Dimension(0, 34));
         table.setDefaultRenderer(Object.class, new HistoryCellRenderer());
-        int[] colWidths = {74, 185, 165, 62, 170, 66, 115};
-        for (int i = 0; i < colWidths.length; i++) {
-            table.getColumnModel().getColumn(i).setPreferredWidth(colWidths[i]);
-        }
+        applyColumnWidths();
 
         table.addMouseListener(new MouseAdapter() {
             @Override
@@ -126,10 +140,16 @@ public class HistoryListPanel extends JPanel {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.getViewport().setBackground(UiTheme.BG_CARD);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
-        card.add(scroll, BorderLayout.CENTER);
+        tableScroll = new JScrollPane(table);
+        tableScroll.getViewport().setBackground(UiTheme.BG_CARD);
+        tableScroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
+        tableScroll.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updateTableResizeMode();
+            }
+        });
+        card.add(tableScroll, BorderLayout.CENTER);
 
         // ---- Barra inferior ----
         JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
@@ -141,6 +161,23 @@ public class HistoryListPanel extends JPanel {
         card.add(bottomBar, BorderLayout.SOUTH);
 
         add(card, BorderLayout.CENTER);
+    }
+
+    private void applyColumnWidths() {
+        for (int i = 0; i < COL_WIDTHS.length; i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(COL_WIDTHS[i]);
+            table.getColumnModel().getColumn(i).setMinWidth(Math.min(54, COL_WIDTHS[i]));
+        }
+    }
+
+    private void updateTableResizeMode() {
+        int vpWidth = tableScroll.getViewport().getWidth();
+        if (vpWidth <= 0) return;
+        int desired = vpWidth < MIN_TABLE_WIDTH ? JTable.AUTO_RESIZE_OFF : JTable.AUTO_RESIZE_ALL_COLUMNS;
+        if (table.getAutoResizeMode() != desired) {
+            table.setAutoResizeMode(desired);
+            applyColumnWidths();
+        }
     }
 
     public void updateRooms(List<RoomView> rooms) {
