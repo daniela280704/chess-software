@@ -5,159 +5,287 @@ import software.ulpgc.chess.frontend.architecture.usecases.ChessClientController
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.List;
 
 /**
- * Panel lateral moderno de Histórico, Modo Replay paso a paso
- * y Evaluador de Balance Material / Piezas Capturadas.
+ * Panel lateral de Partida estilo Chess.com:
+ * - Cabecera con nombre de sala, código copiable y estado de partida.
+ * - Tabla de notación en 2 columnas (# | Blancas | Negras) navegable con un clic.
+ * - Controles de Replay integrados (|< < > >| + Volver a directo).
+ * - Acciones de partida (Ofrecer/Aceptar tablas, Rendirse y Sincronizar).
  */
 public class HistoryReplayPanel extends UiTheme.RoundedPanel {
 
     private final ChessClientController controller;
-    private final JLabel materialSummaryLabel;
-    private final JLabel capturedWhiteLabel;
-    private final JLabel capturedBlackLabel;
-    private final JLabel replayStepLabel;
-    private final DefaultListModel<String> moveListModel;
-    private final JList<String> moveList;
+    private final JLabel roomNameLabel;
+    private final JLabel roomCodeLabel;
+    private final UiTheme.ModernButton copyCodeBtn;
+    private final UiTheme.PillBadge statusBadge;
+    private final JLabel replayStateLabel;
+    private final DefaultTableModel movesModel;
+    private final JTable movesTable;
     private final UiTheme.ModernButton btnFirst;
     private final UiTheme.ModernButton btnPrev;
     private final UiTheme.ModernButton btnNext;
     private final UiTheme.ModernButton btnLast;
-    private final UiTheme.ModernButton btnToggleReplay;
+    private final UiTheme.ModernButton btnBackLive;
 
-    private boolean updatingList = false;
+    private final UiTheme.ModernButton offerDrawBtn;
+    private final UiTheme.ModernButton acceptDrawBtn;
+    private final UiTheme.ModernButton declineDrawBtn;
+    private final UiTheme.ModernButton resignBtn;
+    private final UiTheme.ModernButton syncBtn;
+
+    private String currentRoomCode;
+    private int totalPlies = 0;
+    private int highlightedPly = -1;
 
     public HistoryReplayPanel(ChessClientController controller) {
         super(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         this.controller = controller;
         setLayout(new BorderLayout(8, 10));
-        setMinimumSize(new Dimension(200, 160));
+        setMinimumSize(new Dimension(260, 220));
         setBorder(new EmptyBorder(14, 14, 14, 14));
 
-        // ---- Tarjeta interior de balance material ----
-        UiTheme.RoundedPanel materialBox = new UiTheme.RoundedPanel(12, UiTheme.BG_SUBCARD, new Color(234, 226, 212), false);
-        materialBox.setLayout(new GridLayout(3, 1, 2, 3));
-        materialBox.setBorder(new EmptyBorder(9, 12, 9, 12));
+        // ---- Cabecera: Sala + Código copiable + Insignia de estado ----
+        JPanel topHeader = new JPanel();
+        topHeader.setLayout(new BoxLayout(topHeader, BoxLayout.Y_AXIS));
+        topHeader.setOpaque(false);
 
-        materialSummaryLabel = new JLabel("Balance material: Igualado (0)");
-        materialSummaryLabel.setForeground(UiTheme.STATUS_OK);
-        materialSummaryLabel.setFont(UiTheme.font(Font.BOLD, 12));
+        JPanel titleRow = new JPanel(new BorderLayout(6, 0));
+        titleRow.setOpaque(false);
+        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        capturedWhiteLabel = new JLabel("Capturadas por Blancas: —");
-        capturedWhiteLabel.setForeground(UiTheme.TEXT_PRIMARY);
-        capturedWhiteLabel.setFont(UiTheme.symbolFont(13));
+        roomNameLabel = new JLabel("Sin sala activa");
+        roomNameLabel.setFont(UiTheme.font(Font.BOLD, 14));
+        roomNameLabel.setForeground(UiTheme.TEXT_PRIMARY);
 
-        capturedBlackLabel = new JLabel("Capturadas por Negras: —");
-        capturedBlackLabel.setForeground(UiTheme.TEXT_PRIMARY);
-        capturedBlackLabel.setFont(UiTheme.symbolFont(13));
+        statusBadge = UiTheme.createBadge(" ", UiTheme.BADGE_TURN_BG, UiTheme.BADGE_TURN_FG);
+        statusBadge.setVisible(false);
 
-        materialBox.add(materialSummaryLabel);
-        materialBox.add(capturedWhiteLabel);
-        materialBox.add(capturedBlackLabel);
-        add(materialBox, BorderLayout.NORTH);
+        titleRow.add(roomNameLabel, BorderLayout.CENTER);
+        titleRow.add(statusBadge, BorderLayout.EAST);
 
-        // ---- Sección central de histórico ----
-        JPanel historySection = new JPanel(new BorderLayout(0, 6));
-        historySection.setOpaque(false);
+        JPanel codeRow = new JPanel(new BorderLayout(6, 0));
+        codeRow.setOpaque(false);
+        codeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel historyTitle = new JLabel("HISTÓRICO DE MOVIMIENTOS");
-        historyTitle.setForeground(UiTheme.TEXT_SECONDARY);
-        historyTitle.setFont(UiTheme.font(Font.BOLD, 11));
-        historySection.add(historyTitle, BorderLayout.NORTH);
+        roomCodeLabel = new JLabel("Crea o únete a una sala desde Jugar");
+        roomCodeLabel.setFont(UiTheme.font(Font.PLAIN, 12));
+        roomCodeLabel.setForeground(UiTheme.TEXT_SECONDARY);
 
-        moveListModel = new DefaultListModel<>();
-        moveList = new JList<>(moveListModel);
-        moveList.setBackground(UiTheme.BG_SUBCARD);
-        moveList.setForeground(UiTheme.TEXT_PRIMARY);
-        moveList.setFont(new Font("Consolas", Font.PLAIN, 12));
-        moveList.setFixedCellHeight(24);
-        moveList.setSelectionBackground(UiTheme.ACCENT_BRAND);
-        moveList.setSelectionForeground(Color.WHITE);
-        moveList.setBorder(new EmptyBorder(4, 6, 4, 6));
-        moveList.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && !updatingList && controller.isReplayMode()) {
-                int idx = moveList.getSelectedIndex();
-                if (idx >= 0) {
-                    controller.setReplayIndex(idx);
+        copyCodeBtn = UiTheme.createSoftButton("Copiar código", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        copyCodeBtn.setBorder(new EmptyBorder(4, 10, 4, 10));
+        copyCodeBtn.setFont(UiTheme.font(Font.BOLD, 11));
+        copyCodeBtn.setVisible(false);
+        copyCodeBtn.addActionListener(e -> copyRoomCode());
+
+        codeRow.add(roomCodeLabel, BorderLayout.CENTER);
+        codeRow.add(copyCodeBtn, BorderLayout.EAST);
+
+        topHeader.add(titleRow);
+        topHeader.add(Box.createVerticalStrut(4));
+        topHeader.add(codeRow);
+        add(topHeader, BorderLayout.NORTH);
+
+        // ---- Tabla de movimientos en 2 columnas estilo Chess.com (# | Blancas | Negras) ----
+        String[] cols = {"#", "Blancas", "Negras"};
+        movesModel = new DefaultTableModel(cols, 0) {
+            @Override
+            public boolean isCellEditable(int row, int col) {
+                return false;
+            }
+        };
+        movesTable = new JTable(movesModel);
+        movesTable.setRowHeight(26);
+        movesTable.setBackground(UiTheme.BG_SUBCARD);
+        movesTable.setForeground(UiTheme.TEXT_PRIMARY);
+        movesTable.setFont(new Font("Consolas", Font.PLAIN, 12));
+        movesTable.setShowVerticalLines(false);
+        movesTable.setShowHorizontalLines(true);
+        movesTable.setGridColor(new Color(238, 231, 220));
+        movesTable.setRowSelectionAllowed(false);
+        movesTable.setCellSelectionEnabled(false);
+        movesTable.setFillsViewportHeight(true);
+        movesTable.getColumnModel().getColumn(0).setMaxWidth(36);
+        movesTable.getColumnModel().getColumn(0).setPreferredWidth(34);
+        movesTable.getTableHeader().setBackground(UiTheme.BG_CARD);
+        movesTable.getTableHeader().setForeground(UiTheme.TEXT_SECONDARY);
+        movesTable.getTableHeader().setFont(UiTheme.font(Font.BOLD, 11));
+        movesTable.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UiTheme.BORDER_SUBTLE));
+        movesTable.setDefaultRenderer(Object.class, new MoveCellRenderer());
+
+        movesTable.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int row = movesTable.rowAtPoint(e.getPoint());
+                int col = movesTable.columnAtPoint(e.getPoint());
+                if (row >= 0 && (col == 1 || col == 2)) {
+                    int ply = row * 2 + col;
+                    if (ply <= totalPlies) {
+                        controller.dispatch(() -> controller.jumpToReplayStep(ply));
+                    }
                 }
             }
         });
 
-        JScrollPane scroll = new JScrollPane(moveList);
+        JScrollPane scroll = new JScrollPane(movesTable);
         scroll.setBorder(BorderFactory.createLineBorder(new Color(234, 226, 214), 1, true));
         scroll.getViewport().setBackground(UiTheme.BG_SUBCARD);
-        historySection.add(scroll, BorderLayout.CENTER);
-        add(historySection, BorderLayout.CENTER);
+        add(scroll, BorderLayout.CENTER);
 
-        // ---- Controles de Replay ----
-        JPanel replayControls = new JPanel(new BorderLayout(6, 8));
-        replayControls.setOpaque(false);
+        // ---- Bloque inferior: Replay integrado + Acciones de partida ----
+        JPanel bottomStack = new JPanel();
+        bottomStack.setLayout(new BoxLayout(bottomStack, BoxLayout.Y_AXIS));
+        bottomStack.setOpaque(false);
 
-        replayStepLabel = new JLabel("En directo", SwingConstants.CENTER);
-        replayStepLabel.setForeground(UiTheme.TEXT_SECONDARY);
-        replayStepLabel.setFont(UiTheme.font(Font.BOLD, 12));
+        JPanel replayHeaderRow = new JPanel(new BorderLayout(6, 0));
+        replayHeaderRow.setOpaque(false);
+        replayHeaderRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        replayStateLabel = new JLabel("Sin jugadas");
+        replayStateLabel.setFont(UiTheme.font(Font.BOLD, 11));
+        replayStateLabel.setForeground(UiTheme.TEXT_SECONDARY);
+
+        btnBackLive = UiTheme.createButton("Volver a directo", UiTheme.ACCENT_BRAND);
+        btnBackLive.setBorder(new EmptyBorder(4, 10, 4, 10));
+        btnBackLive.setFont(UiTheme.font(Font.BOLD, 11));
+        btnBackLive.setVisible(false);
+        btnBackLive.addActionListener(e -> controller.dispatch(controller::exitReplay));
+
+        replayHeaderRow.add(replayStateLabel, BorderLayout.CENTER);
+        replayHeaderRow.add(btnBackLive, BorderLayout.EAST);
 
         JPanel navButtons = new JPanel(new GridLayout(1, 4, 6, 0));
         navButtons.setOpaque(false);
+        navButtons.setAlignmentX(Component.LEFT_ALIGNMENT);
+        navButtons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+
         btnFirst = UiTheme.createSoftButton("|<", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         btnPrev = UiTheme.createSoftButton("<", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         btnNext = UiTheme.createSoftButton(">", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         btnLast = UiTheme.createSoftButton(">|", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
 
-        btnFirst.addActionListener(e -> controller.replayFirst());
-        btnPrev.addActionListener(e -> controller.replayPrev());
-        btnNext.addActionListener(e -> controller.replayNext());
-        btnLast.addActionListener(e -> controller.replayLast());
+        btnFirst.addActionListener(e -> controller.dispatch(controller::replayFirst));
+        btnPrev.addActionListener(e -> controller.dispatch(controller::replayPrev));
+        btnNext.addActionListener(e -> controller.dispatch(controller::replayNext));
+        btnLast.addActionListener(e -> {
+            if (controller.isReplayMode()) {
+                controller.dispatch(controller::replayLast);
+            }
+        });
 
         navButtons.add(btnFirst);
         navButtons.add(btnPrev);
         navButtons.add(btnNext);
         navButtons.add(btnLast);
 
-        btnToggleReplay = UiTheme.createSoftButton("Abrir Replay / Histórico", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        btnToggleReplay.addActionListener(e -> {
-            if (controller.isReplayMode()) {
-                controller.exitReplay();
-            } else {
-                controller.openHistoryReplay(null);
-            }
-        });
+        // Separador fino antes de las acciones de partida
+        JSeparator sep = new JSeparator();
+        sep.setForeground(UiTheme.BORDER_SUBTLE);
+        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 2));
 
-        replayControls.add(replayStepLabel, BorderLayout.NORTH);
-        replayControls.add(navButtons, BorderLayout.CENTER);
-        replayControls.add(btnToggleReplay, BorderLayout.SOUTH);
-        add(replayControls, BorderLayout.SOUTH);
+        // Acciones de partida (Tablas / Rendirse / Sincronizar)
+        JPanel drawResponseRow = new JPanel(new GridLayout(1, 2, 6, 0));
+        drawResponseRow.setOpaque(false);
+        drawResponseRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        drawResponseRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 
-        setReplayButtonsEnabled(false);
+        acceptDrawBtn = UiTheme.createButton("Aceptar tablas", UiTheme.ACCENT_EMERALD);
+        acceptDrawBtn.setVisible(false);
+        acceptDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(true)));
+
+        declineDrawBtn = UiTheme.createSoftButton("Rechazar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        declineDrawBtn.setVisible(false);
+        declineDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(false)));
+
+        drawResponseRow.add(acceptDrawBtn);
+        drawResponseRow.add(declineDrawBtn);
+
+        JPanel gameActions = new JPanel(new GridLayout(1, 3, 6, 0));
+        gameActions.setOpaque(false);
+        gameActions.setAlignmentX(Component.LEFT_ALIGNMENT);
+        gameActions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+
+        offerDrawBtn = UiTheme.createSoftButton("Tablas", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        offerDrawBtn.setBorder(new EmptyBorder(6, 6, 6, 6));
+        offerDrawBtn.setEnabled(false);
+        offerDrawBtn.addActionListener(e -> controller.dispatch(controller::offerDraw));
+
+        resignBtn = UiTheme.createSoftButton("Rendirse", new Color(252, 236, 238), UiTheme.ACCENT_ROSE);
+        resignBtn.setBorder(new EmptyBorder(6, 6, 6, 6));
+        resignBtn.setEnabled(false);
+        resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
+
+        syncBtn = UiTheme.createSoftButton("Sincronizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        syncBtn.setBorder(new EmptyBorder(6, 6, 6, 6));
+        syncBtn.setEnabled(false);
+        syncBtn.addActionListener(e -> controller.dispatch(controller::refreshActiveRoom));
+
+        gameActions.add(offerDrawBtn);
+        gameActions.add(resignBtn);
+        gameActions.add(syncBtn);
+
+        bottomStack.add(replayHeaderRow);
+        bottomStack.add(Box.createVerticalStrut(6));
+        bottomStack.add(navButtons);
+        bottomStack.add(Box.createVerticalStrut(10));
+        bottomStack.add(sep);
+        bottomStack.add(Box.createVerticalStrut(8));
+        bottomStack.add(drawResponseRow);
+        bottomStack.add(Box.createVerticalStrut(4));
+        bottomStack.add(gameActions);
+        add(bottomStack, BorderLayout.SOUTH);
+
+        updateReplayButtons(false, false);
     }
 
     public void updateLiveRoom(RoomView room) {
         if (room == null) {
-            moveListModel.clear();
-            materialSummaryLabel.setText("Balance material: —");
-            capturedWhiteLabel.setText("Capturadas por Blancas: —");
-            capturedBlackLabel.setText("Capturadas por Negras: —");
-            replayStepLabel.setText("Sin sala activa");
-            setReplayButtonsEnabled(false);
+            this.currentRoomCode = null;
+            this.totalPlies = 0;
+            this.highlightedPly = -1;
+            roomNameLabel.setText("Sin sala activa");
+            roomCodeLabel.setText("Crea o únete a una sala desde Jugar");
+            copyCodeBtn.setVisible(false);
+            statusBadge.setVisible(false);
+            movesModel.setRowCount(0);
+            replayStateLabel.setText("Sin jugadas");
+            btnBackLive.setVisible(false);
+            offerDrawBtn.setEnabled(false);
+            resignBtn.setEnabled(false);
+            syncBtn.setEnabled(false);
+            acceptDrawBtn.setVisible(false);
+            declineDrawBtn.setVisible(false);
+            updateReplayButtons(false, false);
             return;
         }
-        updateMaterial(room.material());
-        updatingList = true;
-        moveListModel.clear();
-        List<MoveView> moves = room.moves();
-        if (moves != null) {
-            for (MoveView m : moves) {
-                String sideTag = (m.number() % 2 == 1) ? "B" : "N";
-                moveListModel.addElement(String.format("%2d. [%s] %-9s (%s)", m.number(), sideTag, m.notation(), m.player()));
-            }
-        }
-        updatingList = false;
-        replayStepLabel.setText("En directo  •  " + (moves == null ? 0 : moves.size()) + " jugadas");
-        btnToggleReplay.setText("Abrir Replay / Histórico");
-        btnToggleReplay.setButtonColors(UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        setReplayButtonsEnabled(false);
+
+        this.currentRoomCode = room.code();
+        roomNameLabel.setText(room.name());
+        roomCodeLabel.setText("Código: " + room.code());
+        copyCodeBtn.setVisible(true);
+        updateStatusBadge(room, false);
+
+        List<MoveView> moves = room.moves() != null ? room.moves() : List.of();
+        this.totalPlies = moves.size();
+        this.highlightedPly = totalPlies > 0 ? totalPlies : -1;
+        populateTwoColumnMoves(moves);
+
+        replayStateLabel.setText(totalPlies == 0
+                ? "En directo • Sin jugadas aún"
+                : "En directo • " + totalPlies + " jugadas");
+        btnBackLive.setVisible(false);
+
+        updateGameActionButtons(room);
+        updateReplayButtons(totalPlies > 0, false);
+        movesTable.repaint();
     }
 
     public void updateReplay(HistoryView history, int stepIndex, boolean active) {
@@ -165,47 +293,134 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             updateLiveRoom(controller.activeRoom());
             return;
         }
-        updatingList = true;
-        moveListModel.clear();
-        for (ReplayStepView step : history.steps()) {
-            if (step.ply() == 0) {
-                moveListModel.addElement(" 0. Posición inicial");
-            } else {
-                MoveView m = step.move();
-                String sideTag = (step.ply() % 2 == 1) ? "B" : "N";
-                moveListModel.addElement(String.format("%2d. [%s] %-9s (%s)", step.ply(), sideTag, m.notation(), m.player()));
+        this.currentRoomCode = history.roomCode();
+        roomNameLabel.setText(history.roomName());
+        roomCodeLabel.setText("Código: " + history.roomCode());
+        copyCodeBtn.setVisible(true);
+
+        statusBadge.setText("MODO REPLAY");
+        statusBadge.setPillStyle(UiTheme.ACCENT_BRAND, Color.WHITE);
+        statusBadge.setVisible(true);
+
+        List<MoveView> moves = history.steps().stream()
+                .filter(s -> s.ply() > 0 && s.move() != null)
+                .map(ReplayStepView::move)
+                .toList();
+        this.totalPlies = moves.size();
+        int safe = Math.max(0, Math.min(stepIndex, totalPlies));
+        this.highlightedPly = safe;
+        populateTwoColumnMoves(moves);
+
+        if (safe > 0) {
+            int row = (safe - 1) / 2;
+            if (row < movesTable.getRowCount()) {
+                movesTable.scrollRectToVisible(movesTable.getCellRect(row, 0, true));
             }
         }
-        int safe = Math.max(0, Math.min(stepIndex, history.steps().size() - 1));
-        moveList.setSelectedIndex(safe);
-        moveList.ensureIndexIsVisible(safe);
-        updatingList = false;
 
-        ReplayStepView current = history.steps().get(safe);
-        updateMaterial(current.material());
-        replayStepLabel.setText("REPLAY  •  Jugada " + safe + " de " + (history.steps().size() - 1));
-        btnToggleReplay.setText("Salir de Replay (volver a directo)");
-        btnToggleReplay.setButtonColors(UiTheme.ACCENT_BRAND, Color.WHITE);
-        setReplayButtonsEnabled(true);
+        replayStateLabel.setText("REPLAY • Jugada " + safe + " de " + totalPlies);
+        btnBackLive.setVisible(true);
+
+        if (controller.activeRoom() != null) {
+            updateGameActionButtons(controller.activeRoom());
+        }
+        updateReplayButtons(totalPlies > 0, true);
+        movesTable.repaint();
     }
 
-    private void updateMaterial(MaterialView material) {
-        if (material == null) return;
-        materialSummaryLabel.setText("Balance: " + material.summary()
-                + "  (B:" + material.whitePoints() + " / N:" + material.blackPoints() + ")");
-        capturedWhiteLabel.setText("Capturadas por Blancas: " + formatCaptured(material.capturedByWhite()));
-        capturedBlackLabel.setText("Capturadas por Negras: " + formatCaptured(material.capturedByBlack()));
+    private void populateTwoColumnMoves(List<MoveView> moves) {
+        movesModel.setRowCount(0);
+        for (int i = 0; i < moves.size(); i += 2) {
+            int moveNumber = (i / 2) + 1;
+            String whiteMove = moves.get(i).notation();
+            String blackMove = (i + 1 < moves.size()) ? moves.get(i + 1).notation() : "";
+            movesModel.addRow(new Object[]{moveNumber + ".", whiteMove, blackMove});
+        }
+        if (movesTable.getRowCount() > 0 && !controller.isReplayMode()) {
+            int lastRow = movesTable.getRowCount() - 1;
+            movesTable.scrollRectToVisible(movesTable.getCellRect(lastRow, 0, true));
+        }
     }
 
-    private String formatCaptured(List<String> pieces) {
-        if (pieces == null || pieces.isEmpty()) return "—";
-        return String.join(" ", pieces);
+    private void updateStatusBadge(RoomView room, boolean replay) {
+        if (replay) {
+            statusBadge.setText("MODO REPLAY");
+            statusBadge.setPillStyle(UiTheme.ACCENT_BRAND, Color.WHITE);
+            statusBadge.setVisible(true);
+            return;
+        }
+        String text = switch (room.status()) {
+            case "WAITING" -> "Esperando";
+            case "CHECK" -> "JAQUE";
+            case "CHECKMATE" -> "JAQUE MATE";
+            case "STALEMATE" -> "AHOGADO";
+            case "DRAW" -> "TABLAS";
+            case "RESIGNED" -> "RENDICIÓN";
+            case "TIMEOUT" -> "TIEMPO";
+            case "ABANDONED" -> "ABANDONO";
+            default -> "White".equalsIgnoreCase(room.turn()) ? "Turno Blancas" : "Turno Negras";
+        };
+        Color bg = switch (room.status()) {
+            case "CHECK", "CHECKMATE", "TIMEOUT", "ABANDONED" -> UiTheme.ACCENT_ROSE;
+            case "WAITING", "STALEMATE", "DRAW", "RESIGNED" -> UiTheme.ACCENT_SLATE;
+            default -> UiTheme.BADGE_TURN_BG;
+        };
+        Color fg = (bg == UiTheme.BADGE_TURN_BG) ? UiTheme.BADGE_TURN_FG : Color.WHITE;
+        statusBadge.setText(text);
+        statusBadge.setPillStyle(bg, fg);
+        statusBadge.setVisible(true);
     }
 
-    private void setReplayButtonsEnabled(boolean enabled) {
-        btnFirst.setEnabled(enabled);
-        btnPrev.setEnabled(enabled);
-        btnNext.setEnabled(enabled);
-        btnLast.setEnabled(enabled);
+    private void updateGameActionButtons(RoomView room) {
+        boolean isActivePlayer = !room.isSpectator(controller.username()) && room.isActiveGame();
+        syncBtn.setEnabled(true);
+        resignBtn.setEnabled(isActivePlayer);
+
+        boolean pendingForMe = isActivePlayer && room.hasPendingDrawOfferFor(controller.username());
+        boolean offeredByMe = isActivePlayer && room.hasDrawOfferedBy(controller.username());
+        acceptDrawBtn.setVisible(pendingForMe);
+        declineDrawBtn.setVisible(pendingForMe);
+        offerDrawBtn.setEnabled(isActivePlayer && !offeredByMe && !pendingForMe);
+        offerDrawBtn.setText(offeredByMe ? "Ofrecidas" : "Tablas");
+    }
+
+    private void updateReplayButtons(boolean hasMoves, boolean inReplay) {
+        btnFirst.setEnabled(hasMoves);
+        btnPrev.setEnabled(hasMoves);
+        btnNext.setEnabled(hasMoves && inReplay);
+        btnLast.setEnabled(hasMoves && inReplay);
+    }
+
+    private void copyRoomCode() {
+        if (currentRoomCode == null || currentRoomCode.isBlank()) return;
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(currentRoomCode), null);
+            copyCodeBtn.setText("¡Copiado!");
+            Timer reset = new Timer(1500, e -> copyCodeBtn.setText("Copiar código"));
+            reset.setRepeats(false);
+            reset.start();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private class MoveCellRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
+            JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, false, false, row, column);
+            label.setBorder(new EmptyBorder(0, 8, 0, 8));
+            int cellPly = (column == 1 || column == 2) ? (row * 2 + column) : -1;
+            boolean isCurrent = cellPly > 0 && cellPly == highlightedPly;
+
+            if (isCurrent) {
+                label.setBackground(UiTheme.ACCENT_BRAND);
+                label.setForeground(Color.WHITE);
+                label.setFont(new Font("Consolas", Font.BOLD, 12));
+            } else {
+                label.setBackground(row % 2 == 0 ? UiTheme.BG_SUBCARD : UiTheme.BG_CARD);
+                label.setForeground(column == 0 ? UiTheme.TEXT_MUTED : UiTheme.TEXT_PRIMARY);
+                label.setFont(new Font("Consolas", column == 0 ? Font.PLAIN : Font.BOLD, 12));
+            }
+            return label;
+        }
     }
 }

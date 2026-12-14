@@ -151,7 +151,7 @@ chess-software/
             ├── FrontendMain.java     # Composition Root del frontend
             └── adapters/
                 ├── network/          # HttpChessServiceAdapter, WebSocketRealtimeAdapter
-                └── ui/               # ChessFrame, AuthPanel, LobbyPanel, BoardPanel, HistoryReplayPanel, ChatPanel, UiTheme
+                └── ui/               # ChessFrame, AuthPanel, LobbyPanel, HistoryListPanel, BoardPanel, HistoryReplayPanel, ChatPanel, UiTheme
 ```
 
 ---
