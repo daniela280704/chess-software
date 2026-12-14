@@ -113,7 +113,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
         // ---- Menú lateral izquierdo fijo (estilo Chess.com en Marfil & Nogal) ----
         sidebar = new JPanel(new BorderLayout(0, 16));
-        sidebar.setPreferredSize(new Dimension(196, 0));
+        sidebar.setPreferredSize(new Dimension(186, 0));
         sidebar.setBackground(UiTheme.BG_HEADER);
         sidebar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 0, 1, UiTheme.BORDER_SUBTLE),
@@ -124,10 +124,10 @@ public class ChessFrame extends JFrame implements ClientObserver {
         sidebarTop.setLayout(new BoxLayout(sidebarTop, BoxLayout.Y_AXIS));
         sidebarTop.setOpaque(false);
 
-        JLabel sideBrand = new JLabel("Chess Software", UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 20), SwingConstants.LEFT);
-        sideBrand.setIconTextGap(9);
+        JLabel sideBrand = new JLabel("Chess Software", UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 18), SwingConstants.LEFT);
+        sideBrand.setIconTextGap(8);
         sideBrand.setForeground(UiTheme.ACCENT_BRAND);
-        sideBrand.setFont(UiTheme.font(Font.BOLD, 15));
+        sideBrand.setFont(UiTheme.font(Font.BOLD, 14));
         sideBrand.setAlignmentX(Component.LEFT_ALIGNMENT);
         sideBrand.setBorder(new EmptyBorder(0, 4, 16, 0));
 
@@ -273,6 +273,17 @@ public class ChessFrame extends JFrame implements ClientObserver {
         clockUiTimer = new Timer(250, e -> refreshPlayerBars());
         clockUiTimer.start();
 
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int targetSidebarW = getWidth() < 1040 ? 182 : 190;
+                if (sidebar.getPreferredSize().width != targetSidebarW) {
+                    sidebar.setPreferredSize(new Dimension(targetSidebarW, 0));
+                    revalidate();
+                }
+            }
+        });
+
         showCard(CARD_AUTH);
     }
 
@@ -378,7 +389,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
     private void applyResponsiveGameLayout(int width, int height) {
         if (width <= 0 || height <= 0) return;
-        boolean shouldBeVertical = width < 760;
+        boolean shouldBeVertical = width < 680;
         if (shouldBeVertical != verticalLayout) {
             verticalLayout = shouldBeVertical;
             if (verticalLayout) {

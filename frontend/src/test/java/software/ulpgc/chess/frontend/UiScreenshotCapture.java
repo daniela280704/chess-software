@@ -70,16 +70,18 @@ public class UiScreenshotCapture {
         // Segunda sala abierta para enriquecer la tabla del lobby
         new HttpChessServiceAdapter(serverUrl).createRoom("Partida Rápida IS2", "Laura", 300L, 0L);
 
-        // Renderizar la ventana real en EDT y guardar 3 capturas PNG
+        // Renderizar la ventana real en EDT y guardar capturas PNG
+        ChessFrame[] holder = new ChessFrame[1];
         SwingUtilities.invokeAndWait(() -> {
             UiTheme.applyLookAndFeel();
             ChessFrame frame = new ChessFrame(alice, displayUrl);
+            holder[0] = frame;
             frame.onAuthChanged(alice.username(), alice.isAuthenticated());
             frame.setSize(1200, 760);
             frame.setLocation(-2000, -2000); // fuera de pantalla si hay entorno gráfico
             frame.setVisible(true);
 
-            // 0. Captura de la pantalla inicial de acceso (Iniciar sesión / Crear cuenta / Invitado)
+            // 0. Captura de la pantalla inicial de acceso (Iniciar sesión / Registrarte / Invitado)
             frame.selectTab(-1);
             layoutAndSave(frame, outDir.resolve("00-acceso-cuenta.png").toFile());
 
@@ -103,9 +105,29 @@ public class UiScreenshotCapture {
             alice.setReplayIndex(5);
             frame.onReplayUpdated(alice.activeHistory(), alice.replayIndex(), true);
             layoutAndSave(frame, outDir.resolve("03-historico-replay.png").toFile());
-
-            frame.dispose();
         });
+
+        // Opcional: captura en tamaño reducido (920x640) para verificación responsive real con eventos EDT
+        if (args.length > 3 && !args[3].isBlank()) {
+            Path compactDir = Path.of(args[3]);
+            Files.createDirectories(compactDir);
+            SwingUtilities.invokeAndWait(() -> {
+                holder[0].setSize(920, 640);
+                holder[0].selectTab(0);
+            });
+            Thread.sleep(200);
+            SwingUtilities.invokeAndWait(() -> layoutAndSave(holder[0], compactDir.resolve("compact-lobby.png").toFile()));
+
+            SwingUtilities.invokeAndWait(() -> holder[0].selectTab(1));
+            Thread.sleep(150);
+            SwingUtilities.invokeAndWait(() -> layoutAndSave(holder[0], compactDir.resolve("compact-game.png").toFile()));
+
+            SwingUtilities.invokeAndWait(() -> holder[0].selectTab(2));
+            Thread.sleep(150);
+            SwingUtilities.invokeAndWait(() -> layoutAndSave(holder[0], compactDir.resolve("compact-history.png").toFile()));
+        }
+
+        SwingUtilities.invokeAndWait(() -> holder[0].dispose());
 
         ws1.unsubscribe();
         ws2.unsubscribe();
