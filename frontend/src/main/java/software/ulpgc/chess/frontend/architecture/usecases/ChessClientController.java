@@ -396,10 +396,20 @@ public class ChessClientController {
     }
 
     public void replayFirst() {
+        if (!replayMode) {
+            jumpToReplayStep(0);
+            return;
+        }
         setReplayIndex(0);
     }
 
     public void replayPrev() {
+        if (!replayMode) {
+            if (activeRoom != null && activeRoom.moves() != null && !activeRoom.moves().isEmpty()) {
+                jumpToReplayStep(activeRoom.moves().size() - 1);
+            }
+            return;
+        }
         setReplayIndex(replayIndex - 1);
     }
 
@@ -410,6 +420,21 @@ public class ChessClientController {
     public void replayLast() {
         if (activeHistory != null) {
             setReplayIndex(activeHistory.steps().size() - 1);
+        }
+    }
+
+    public void jumpToReplayStep(int ply) {
+        if (activeRoom == null) return;
+        try {
+            if (!replayMode || activeHistory == null || !activeRoom.id().equals(activeHistory.roomId())) {
+                HistoryView history = service.getHistory(activeRoom.id());
+                this.activeHistory = history;
+                this.replayMode = true;
+                clearSelection();
+            }
+            setReplayIndex(ply);
+        } catch (Exception e) {
+            notifyStatus("Error cargando histórico: " + e.getMessage(), true);
         }
     }
 

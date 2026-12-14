@@ -75,7 +75,7 @@ public class UiScreenshotCapture {
             UiTheme.applyLookAndFeel();
             ChessFrame frame = new ChessFrame(alice, displayUrl);
             frame.onAuthChanged(alice.username(), alice.isAuthenticated());
-            frame.setSize(1140, 740);
+            frame.setSize(1200, 760);
             frame.setLocation(-2000, -2000); // fuera de pantalla si hay entorno gráfico
             frame.setVisible(true);
 
