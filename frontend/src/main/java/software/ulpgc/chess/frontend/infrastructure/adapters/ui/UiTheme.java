@@ -109,6 +109,48 @@ public final class UiTheme {
         };
     }
 
+    /**
+     * Icono vectorial de ojo (abierto para mostrar contraseña, tachado para ocultarla).
+     */
+    public static Icon createEyeIcon(Color color, int size, boolean slashed) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(color);
+                double s = size / 20.0;
+                float stroke = (float) Math.max(1.4, 1.6 * s);
+                g2.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                // Contorno del ojo (dos arcos cuadráticos)
+                java.awt.geom.Path2D eye = new java.awt.geom.Path2D.Double();
+                eye.moveTo(x + 2.0 * s, y + 10.0 * s);
+                eye.quadTo(x + 10.0 * s, y + 3.0 * s, x + 18.0 * s, y + 10.0 * s);
+                eye.quadTo(x + 10.0 * s, y + 17.0 * s, x + 2.0 * s, y + 10.0 * s);
+                g2.draw(eye);
+
+                // Pupila central
+                double r = 2.7 * s;
+                g2.fill(new java.awt.geom.Ellipse2D.Double(x + 10.0 * s - r, y + 10.0 * s - r, r * 2, r * 2));
+
+                if (slashed) {
+                    // Línea diagonal de ocultación con pequeño halo del color del fondo para mayor nitidez
+                    g2.setColor(BG_INPUT);
+                    g2.setStroke(new BasicStroke(stroke + 1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.draw(new java.awt.geom.Line2D.Double(x + 3.5 * s, y + 16.5 * s, x + 16.5 * s, y + 3.5 * s));
+                    g2.setColor(color);
+                    g2.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.draw(new java.awt.geom.Line2D.Double(x + 3.5 * s, y + 16.5 * s, x + 16.5 * s, y + 3.5 * s));
+                }
+                g2.dispose();
+            }
+
+            @Override public int getIconWidth() { return size; }
+            @Override public int getIconHeight() { return size; }
+        };
+    }
+
     public static void applyLookAndFeel() {
         try {
             FlatLightLaf.setup();
@@ -148,6 +190,10 @@ public final class UiTheme {
 
     public static ModernTextField createTextField(String initialText) {
         return new ModernTextField(initialText, "");
+    }
+
+    public static ModernPasswordField createPasswordField(String placeholder) {
+        return new ModernPasswordField(placeholder);
     }
 
     public static ModernButton createButton(String text, Color bg) {
@@ -336,6 +382,121 @@ public final class UiTheme {
                 gp.drawString(placeholder, ins.left + 1, y);
                 gp.dispose();
             }
+        }
+    }
+
+    /**
+     * Campo de contraseña redondeado con placeholder y botón de ojo integrado
+     * para alternar entre ocultar y mostrar la contraseña.
+     */
+    public static class ModernPasswordField extends JPanel {
+        private final JPasswordField field;
+        private final JButton eyeBtn;
+        private final char defaultEchoChar;
+        private String placeholder;
+        private boolean focused = false;
+        private boolean revealed = false;
+        private boolean eyeHovered = false;
+
+        public ModernPasswordField(String placeholder) {
+            super(new BorderLayout(0, 0));
+            this.placeholder = placeholder == null ? "" : placeholder;
+            setOpaque(false);
+
+            this.field = new JPasswordField() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    super.paintComponent(g);
+                    if (getPassword().length == 0 && !ModernPasswordField.this.placeholder.isEmpty()) {
+                        Graphics2D gp = (Graphics2D) g.create();
+                        gp.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                        gp.setColor(TEXT_MUTED);
+                        gp.setFont(getFont());
+                        Insets ins = getInsets();
+                        FontMetrics fm = gp.getFontMetrics();
+                        int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
+                        gp.drawString(ModernPasswordField.this.placeholder, ins.left + 1, y);
+                        gp.dispose();
+                    }
+                }
+            };
+            this.defaultEchoChar = field.getEchoChar();
+            field.setOpaque(false);
+            field.setFont(font(Font.PLAIN, 13));
+            field.setForeground(TEXT_PRIMARY);
+            field.setCaretColor(TEXT_PRIMARY);
+            field.setBorder(new EmptyBorder(8, 12, 8, 4));
+            field.addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent e) { focused = true; repaint(); }
+                @Override public void focusLost(FocusEvent e) { focused = false; repaint(); }
+            });
+
+            this.eyeBtn = new JButton();
+            eyeBtn.setBorderPainted(false);
+            eyeBtn.setContentAreaFilled(false);
+            eyeBtn.setFocusPainted(false);
+            eyeBtn.setOpaque(false);
+            eyeBtn.setFocusable(false);
+            eyeBtn.setPreferredSize(new Dimension(38, 36));
+            eyeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            eyeBtn.addActionListener(e -> setPasswordVisible(!revealed));
+            eyeBtn.addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { eyeHovered = true; updateEyeIcon(); }
+                @Override public void mouseExited(MouseEvent e) { eyeHovered = false; updateEyeIcon(); }
+            });
+
+            add(field, BorderLayout.CENTER);
+            add(eyeBtn, BorderLayout.EAST);
+            updateEyeIcon();
+        }
+
+        public char[] getPassword() {
+            return field.getPassword();
+        }
+
+        public void setText(String text) {
+            field.setText(text);
+        }
+
+        public void setPlaceholder(String placeholder) {
+            this.placeholder = placeholder == null ? "" : placeholder;
+            field.repaint();
+        }
+
+        public void setPasswordVisible(boolean visible) {
+            this.revealed = visible;
+            field.setEchoChar(visible ? (char) 0 : defaultEchoChar);
+            updateEyeIcon();
+        }
+
+        public boolean isPasswordVisible() {
+            return revealed;
+        }
+
+        public void addActionListener(java.awt.event.ActionListener listener) {
+            field.addActionListener(listener);
+        }
+
+        private void updateEyeIcon() {
+            Color iconColor = eyeHovered ? ACCENT_BRAND : TEXT_MUTED;
+            eyeBtn.setIcon(createEyeIcon(iconColor, 18, revealed));
+            eyeBtn.setToolTipText(revealed ? "Ocultar contraseña" : "Mostrar contraseña");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            g2.setColor(BG_INPUT);
+            g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 10, 10));
+
+            g2.setColor(focused ? BORDER_FOCUS : BORDER_SUBTLE);
+            g2.setStroke(new BasicStroke(focused ? 1.5f : 1f));
+            g2.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 2, getHeight() - 2, 10, 10));
+            g2.dispose();
+
+            super.paintComponent(g);
         }
     }
 
