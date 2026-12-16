@@ -24,7 +24,7 @@ public class AuthPanel extends JPanel {
     private final UiTheme.ModernButton tabRegisterBtn;
     private final UiTheme.ModernTextField userField;
     private final JLabel passLabel;
-    private final JPasswordField passwordField;
+    private final UiTheme.ModernPasswordField passwordField;
     private final JPanel recoveryBlock;
     private final UiTheme.ModernTextField recoveryField;
     private final JLabel recoveryHintLabel;
@@ -93,18 +93,9 @@ public class AuthPanel extends JPanel {
         userField.setMaximumSize(new Dimension(390, 38));
         userField.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // ---- Campo Contraseña ----
+        // ---- Campo Contraseña con botón de ojo (mostrar/ocultar) ----
         passLabel = createFieldLabel("Contraseña");
-        passwordField = new JPasswordField();
-        passwordField.setFont(UiTheme.font(Font.PLAIN, 13));
-        passwordField.setBackground(UiTheme.BG_INPUT);
-        passwordField.setForeground(UiTheme.TEXT_PRIMARY);
-        passwordField.setCaretColor(UiTheme.TEXT_PRIMARY);
-        passwordField.putClientProperty("JTextField.placeholderText", "Mínimo 4 caracteres");
-        passwordField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UiTheme.BORDER_SUBTLE, 1, true),
-                new EmptyBorder(8, 12, 8, 12)
-        ));
+        passwordField = UiTheme.createPasswordField("Mínimo 4 caracteres");
         passwordField.setPreferredSize(new Dimension(380, 38));
         passwordField.setMaximumSize(new Dimension(390, 38));
         passwordField.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -247,6 +238,7 @@ public class AuthPanel extends JPanel {
             userField.setText("");
         }
         passwordField.setText("");
+        passwordField.setPasswordVisible(false);
         recoveryField.setText("");
         clearError();
         setMode(Mode.LOGIN);
@@ -272,6 +264,7 @@ public class AuthPanel extends JPanel {
 
     private void setMode(Mode nextMode) {
         this.mode = nextMode;
+        passwordField.setPasswordVisible(false);
         clearError();
 
         boolean isLogin = nextMode == Mode.LOGIN;
@@ -287,18 +280,18 @@ public class AuthPanel extends JPanel {
         if (isLogin) {
             subtitleLabel.setText("Inicia sesión o regístrate para jugar online");
             passLabel.setText("Contraseña");
-            passwordField.putClientProperty("JTextField.placeholderText", "Tu contraseña");
+            passwordField.setPlaceholder("Tu contraseña");
             submitBtn.setText("Iniciar sesión");
         } else if (isRegister) {
             subtitleLabel.setText("Crea tu cuenta para proteger tu perfil y partidas");
             passLabel.setText("Contraseña");
-            passwordField.putClientProperty("JTextField.placeholderText", "Mínimo 4 caracteres");
+            passwordField.setPlaceholder("Mínimo 4 caracteres");
             recoveryHintLabel.setText("Te permitirá restablecer la contraseña si la olvidas.");
             submitBtn.setText("Registrarte");
         } else {
             subtitleLabel.setText("Introduce tu palabra de recuperación y una nueva contraseña");
             passLabel.setText("Nueva contraseña");
-            passwordField.putClientProperty("JTextField.placeholderText", "Nueva contraseña (mín. 4 caracteres)");
+            passwordField.setPlaceholder("Nueva contraseña (mín. 4 caracteres)");
             recoveryHintLabel.setText("Escribe la palabra que elegiste al registrarte.");
             submitBtn.setText("Restablecer contraseña");
         }
@@ -337,6 +330,7 @@ public class AuthPanel extends JPanel {
         };
         if (ok) {
             passwordField.setText("");
+            passwordField.setPasswordVisible(false);
             recoveryField.setText("");
             onEnterLobby.run();
         }
@@ -350,6 +344,7 @@ public class AuthPanel extends JPanel {
         }
         clearError();
         passwordField.setText("");
+        passwordField.setPasswordVisible(false);
         recoveryField.setText("");
         controller.setUsername(user);
         onEnterLobby.run();
