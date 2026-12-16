@@ -27,6 +27,9 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
     private final JLabel roomCodeLabel;
     private final UiTheme.ModernButton copyCodeBtn;
     private final UiTheme.PillBadge statusBadge;
+    private final UiTheme.RoundedPanel resultBanner;
+    private final JLabel resultTitleLabel;
+    private final JLabel resultDetailLabel;
     private final JLabel replayStateLabel;
     private final DefaultTableModel movesModel;
     private final JTable movesTable;
@@ -89,9 +92,33 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         codeRow.add(roomCodeLabel, BorderLayout.CENTER);
         codeRow.add(copyCodeBtn, BorderLayout.EAST);
 
+        resultBanner = new UiTheme.RoundedPanel(10, UiTheme.BADGE_TURN_BG, UiTheme.ACCENT_BRAND, false);
+        resultBanner.setLayout(new BoxLayout(resultBanner, BoxLayout.Y_AXIS));
+        resultBanner.setBorder(new EmptyBorder(8, 12, 8, 12));
+        resultBanner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        resultBanner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
+
+        resultTitleLabel = new JLabel("");
+        resultTitleLabel.setFont(UiTheme.font(Font.BOLD, 13));
+        resultTitleLabel.setForeground(UiTheme.ACCENT_BRAND);
+        resultTitleLabel.setIconTextGap(7);
+        resultTitleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        resultDetailLabel = new JLabel("");
+        resultDetailLabel.setFont(UiTheme.font(Font.PLAIN, 11));
+        resultDetailLabel.setForeground(UiTheme.TEXT_SECONDARY);
+        resultDetailLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        resultBanner.add(resultTitleLabel);
+        resultBanner.add(Box.createVerticalStrut(2));
+        resultBanner.add(resultDetailLabel);
+        resultBanner.setVisible(false);
+
         topHeader.add(titleRow);
         topHeader.add(Box.createVerticalStrut(4));
         topHeader.add(codeRow);
+        topHeader.add(Box.createVerticalStrut(8));
+        topHeader.add(resultBanner);
         add(topHeader, BorderLayout.NORTH);
 
         // ---- Tabla de movimientos en 2 columnas estilo Chess.com (# | Blancas | Negras) ----
@@ -113,8 +140,9 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         movesTable.setRowSelectionAllowed(false);
         movesTable.setCellSelectionEnabled(false);
         movesTable.setFillsViewportHeight(true);
-        movesTable.getColumnModel().getColumn(0).setMaxWidth(36);
-        movesTable.getColumnModel().getColumn(0).setPreferredWidth(34);
+        movesTable.getColumnModel().getColumn(0).setMinWidth(44);
+        movesTable.getColumnModel().getColumn(0).setPreferredWidth(46);
+        movesTable.getColumnModel().getColumn(0).setMaxWidth(54);
         movesTable.getTableHeader().setBackground(UiTheme.BG_CARD);
         movesTable.getTableHeader().setForeground(UiTheme.TEXT_SECONDARY);
         movesTable.getTableHeader().setFont(UiTheme.font(Font.BOLD, 11));
@@ -214,17 +242,20 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         gameActions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
         offerDrawBtn = UiTheme.createSoftButton("Tablas", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
-        offerDrawBtn.setBorder(new EmptyBorder(6, 6, 6, 6));
+        offerDrawBtn.setBorder(new EmptyBorder(6, 4, 6, 4));
+        offerDrawBtn.setFont(UiTheme.font(Font.BOLD, 11));
         offerDrawBtn.setEnabled(false);
         offerDrawBtn.addActionListener(e -> controller.dispatch(controller::offerDraw));
 
         resignBtn = UiTheme.createSoftButton("Rendirse", new Color(252, 236, 238), UiTheme.ACCENT_ROSE);
-        resignBtn.setBorder(new EmptyBorder(6, 6, 6, 6));
+        resignBtn.setBorder(new EmptyBorder(6, 4, 6, 4));
+        resignBtn.setFont(UiTheme.font(Font.BOLD, 11));
         resignBtn.setEnabled(false);
         resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
 
         syncBtn = UiTheme.createSoftButton("Sincronizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
-        syncBtn.setBorder(new EmptyBorder(6, 6, 6, 6));
+        syncBtn.setBorder(new EmptyBorder(6, 4, 6, 4));
+        syncBtn.setFont(UiTheme.font(Font.BOLD, 11));
         syncBtn.setEnabled(false);
         syncBtn.addActionListener(e -> controller.dispatch(controller::refreshActiveRoom));
 
@@ -255,6 +286,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             roomCodeLabel.setText("Crea o únete a una sala desde Jugar");
             copyCodeBtn.setVisible(false);
             statusBadge.setVisible(false);
+            resultBanner.setVisible(false);
             movesModel.setRowCount(0);
             replayStateLabel.setText("Sin jugadas");
             btnBackLive.setVisible(false);
@@ -272,11 +304,13 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         roomCodeLabel.setText("Código: " + room.code());
         copyCodeBtn.setVisible(true);
         updateStatusBadge(room, false);
+        updateResultBanner(room);
 
         List<MoveView> moves = room.moves() != null ? room.moves() : List.of();
         this.totalPlies = moves.size();
         this.highlightedPly = totalPlies > 0 ? totalPlies : -1;
         populateTwoColumnMoves(moves);
+        scrollToLatestMove();
 
         replayStateLabel.setText(totalPlies == 0
                 ? "En directo • Sin jugadas aún"
@@ -323,6 +357,9 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
 
         if (controller.activeRoom() != null) {
             updateGameActionButtons(controller.activeRoom());
+            updateResultBanner(controller.activeRoom());
+        } else {
+            resultBanner.setVisible(false);
         }
         updateReplayButtons(totalPlies > 0, true);
         movesTable.repaint();
@@ -371,6 +408,54 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         statusBadge.setVisible(true);
     }
 
+    private void updateResultBanner(RoomView room) {
+        if (room == null || room.isActiveGame() || "WAITING".equals(room.status())) {
+            resultBanner.setVisible(false);
+            return;
+        }
+        String reason = describeFinishReason(room);
+        if (room.winner() != null && !room.winner().isBlank()) {
+            boolean iWon = room.winner().equalsIgnoreCase(controller.username());
+            resultTitleLabel.setIcon(UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 16));
+            resultTitleLabel.setText(iWon
+                    ? "¡Has ganado! (" + room.winner() + ")"
+                    : "Victoria de " + room.winner());
+            resultDetailLabel.setText(reason);
+        } else {
+            resultTitleLabel.setIcon(null);
+            resultTitleLabel.setText("STALEMATE".equals(room.status()) ? "◆ Empate por ahogado" : "═ Partida en tablas");
+            resultDetailLabel.setText(reason);
+        }
+        resultBanner.setVisible(true);
+    }
+
+    private void scrollToLatestMove() {
+        int lastRow = movesTable.getRowCount() - 1;
+        if (lastRow >= 0) {
+            SwingUtilities.invokeLater(() -> {
+                if (lastRow < movesTable.getRowCount()) {
+                    movesTable.scrollRectToVisible(movesTable.getCellRect(lastRow, 0, true));
+                }
+            });
+        }
+    }
+
+    public static String describeFinishReason(RoomView room) {
+        if (room == null) return "";
+        if (room.resultReason() != null && !room.resultReason().isBlank()) {
+            return room.resultReason();
+        }
+        return switch (room.status()) {
+            case "CHECKMATE" -> "Por jaque mate";
+            case "RESIGNED" -> "Por rendición";
+            case "TIMEOUT" -> "Por tiempo agotado";
+            case "ABANDONED" -> "Por abandono del rival";
+            case "STALEMATE" -> "Rey ahogado — sin jugadas legales";
+            case "DRAW" -> "Tablas acordadas";
+            default -> room.status();
+        };
+    }
+
     private void updateGameActionButtons(RoomView room) {
         boolean isActivePlayer = !room.isSpectator(controller.username()) && room.isActiveGame();
         syncBtn.setEnabled(true);
@@ -407,7 +492,8 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
             JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, false, false, row, column);
-            label.setBorder(new EmptyBorder(0, 8, 0, 8));
+            label.setBorder(column == 0 ? new EmptyBorder(0, 4, 0, 6) : new EmptyBorder(0, 8, 0, 8));
+            label.setHorizontalAlignment(column == 0 ? SwingConstants.RIGHT : SwingConstants.LEFT);
             int cellPly = (column == 1 || column == 2) ? (row * 2 + column) : -1;
             boolean isCurrent = cellPly > 0 && cellPly == highlightedPly;
 
