@@ -67,6 +67,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
     private String currentCard = CARD_AUTH;
     private boolean verticalLayout = false;
+    private String lastActiveRoomId = null;
+    private String announcedFinishedKey = null;
 
     public ChessFrame(ChessClientController controller, String serverUrl) {
         super("Chess Software — Sistema de Salas de Ajedrez");
@@ -455,8 +457,110 @@ public class ChessFrame extends JFrame implements ClientObserver {
                 showCard(CARD_GAME);
             } else if (room == null) {
                 navGameBtn.setText("Partida");
+                lastActiveRoomId = null;
+            }
+
+            if (room != null) {
+                if (room.isActiveGame()) {
+                    lastActiveRoomId = room.id();
+                } else if (!"WAITING".equals(room.status())) {
+                    String finishMsg = buildFinishStatusMessage(room);
+                    statusBarLabel.setText("★  " + finishMsg);
+                    statusBarLabel.setForeground(UiTheme.ACCENT_BRAND);
+
+                    String finishKey = room.id() + ":" + room.status();
+                    boolean justFinishedLive = room.id().equals(lastActiveRoomId);
+                    if (justFinishedLive && !finishKey.equals(announcedFinishedKey) && isVisible() && getX() > -1000) {
+                        announcedFinishedKey = finishKey;
+                        SwingUtilities.invokeLater(() -> showGameOverDialog(room));
+                    }
+                }
             }
         });
+    }
+
+    private String buildFinishStatusMessage(RoomView room) {
+        String reason = HistoryReplayPanel.describeFinishReason(room);
+        if (room.winner() != null && !room.winner().isBlank()) {
+            return "Partida finalizada — Ganador: " + room.winner() + " (" + reason + ")";
+        }
+        return "Partida finalizada en tablas (" + reason + ")";
+    }
+
+    private void showGameOverDialog(RoomView room) {
+        JDialog dialog = new JDialog(this, "Fin de la partida", true);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setResizable(false);
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(UiTheme.BG_CANVAS);
+        root.setBorder(new EmptyBorder(18, 22, 18, 22));
+
+        UiTheme.RoundedPanel card = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(new EmptyBorder(22, 26, 20, 26));
+
+        boolean hasWinner = room.winner() != null && !room.winner().isBlank();
+        boolean iWon = hasWinner && room.winner().equalsIgnoreCase(controller.username());
+        boolean iPlayed = room.isWhite(controller.username()) || room.isBlack(controller.username());
+
+        JLabel iconLbl = new JLabel(UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 36));
+        iconLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        String headline = !hasWinner
+                ? ("STALEMATE".equals(room.status()) ? "Empate por ahogado" : "Tablas")
+                : (iWon ? "¡Has ganado!" : (iPlayed ? "Victoria de " + room.winner() : "Ganó " + room.winner()));
+        JLabel titleLbl = new JLabel(headline);
+        titleLbl.setFont(UiTheme.font(Font.BOLD, 20));
+        titleLbl.setForeground(UiTheme.ACCENT_BRAND);
+        titleLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        String reason = HistoryReplayPanel.describeFinishReason(room);
+        String detailText = hasWinner
+                ? "Ganador: " + room.winner() + "  ·  " + reason
+                : reason;
+        JLabel detailLbl = new JLabel(detailText);
+        detailLbl.setFont(UiTheme.font(Font.PLAIN, 13));
+        detailLbl.setForeground(UiTheme.TEXT_SECONDARY);
+        detailLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        btnRow.setOpaque(false);
+        btnRow.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        UiTheme.ModernButton replayBtn = UiTheme.createButton("Ver Replay", UiTheme.ACCENT_BRAND);
+        replayBtn.addActionListener(e -> {
+            dialog.dispose();
+            controller.dispatch(() -> controller.openHistoryReplay(room.id()));
+        });
+
+        UiTheme.ModernButton lobbyBtn = UiTheme.createSoftButton("Volver al Lobby", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        lobbyBtn.addActionListener(e -> {
+            dialog.dispose();
+            controller.dispatch(controller::refreshRooms);
+            showCard(CARD_LOBBY);
+        });
+
+        UiTheme.ModernButton closeBtn = UiTheme.createSoftButton("Ver tablero", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        closeBtn.addActionListener(e -> dialog.dispose());
+
+        btnRow.add(replayBtn);
+        btnRow.add(lobbyBtn);
+        btnRow.add(closeBtn);
+
+        card.add(iconLbl);
+        card.add(Box.createVerticalStrut(10));
+        card.add(titleLbl);
+        card.add(Box.createVerticalStrut(6));
+        card.add(detailLbl);
+        card.add(Box.createVerticalStrut(18));
+        card.add(btnRow);
+
+        root.add(card, BorderLayout.CENTER);
+        dialog.setContentPane(root);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
     }
 
     private void refreshPlayerBars() {
@@ -487,14 +591,18 @@ public class ChessFrame extends JFrame implements ClientObserver {
         String advWhite = bal > 0 ? ("+" + bal) : "";
         String advBlack = bal < 0 ? ("+" + (-bal)) : "";
 
+        boolean finishedWithWinner = !room.isActiveGame() && room.winner() != null && !room.winner().isBlank();
+        boolean whiteWinner = finishedWithWinner && room.winner().equalsIgnoreCase(room.whitePlayer());
+        boolean blackWinner = finishedWithWinner && room.blackPlayer() != null && room.winner().equalsIgnoreCase(room.blackPlayer());
+
         if (flipped) {
             // Jugador abajo = Negras, Rival arriba = Blancas
-            topPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn);
-            bottomPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn);
+            topPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn, whiteWinner);
+            bottomPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn, blackWinner);
         } else {
             // Jugador abajo = Blancas, Rival arriba = Negras
-            topPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn);
-            bottomPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn);
+            topPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn, blackWinner);
+            bottomPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn, whiteWinner);
         }
     }
 
@@ -578,6 +686,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         private final JLabel nameLabel;
         private final JLabel capturedLabel;
         private final JLabel advantageLabel;
+        private final UiTheme.PillBadge winnerBadge;
         private final UiTheme.PillBadge clockBadge;
 
         PlayerBar() {
@@ -604,8 +713,16 @@ public class ChessFrame extends JFrame implements ClientObserver {
             advantageLabel.setFont(UiTheme.font(Font.BOLD, 12));
             advantageLabel.setForeground(UiTheme.STATUS_OK);
 
+            winnerBadge = UiTheme.createBadge("Ganador", UiTheme.ACCENT_BRAND, Color.WHITE);
+            winnerBadge.setIcon(UiTheme.createCrownIcon(Color.WHITE, 12));
+            winnerBadge.setIconTextGap(5);
+            winnerBadge.setFont(UiTheme.font(Font.BOLD, 11));
+            winnerBadge.setBorder(new EmptyBorder(3, 9, 3, 9));
+            winnerBadge.setVisible(false);
+
             left.add(colorDot);
             left.add(nameLabel);
+            left.add(winnerBadge);
             left.add(capturedLabel);
             left.add(advantageLabel);
 
@@ -622,15 +739,17 @@ public class ChessFrame extends JFrame implements ClientObserver {
             nameLabel.setText(placeholderName);
             capturedLabel.setText("");
             advantageLabel.setText("");
+            winnerBadge.setVisible(false);
             clockBadge.setVisible(false);
         }
 
-        void update(boolean isWhiteSide, String name, String captured, String advantage, long clockMs, boolean running) {
+        void update(boolean isWhiteSide, String name, String captured, String advantage, long clockMs, boolean running, boolean isWinner) {
             colorDot.setText(isWhiteSide ? "○" : "●");
             colorDot.setForeground(isWhiteSide ? UiTheme.ACCENT_CODE_TEXT : UiTheme.TEXT_PRIMARY);
             nameLabel.setText(name);
             capturedLabel.setText(captured);
             advantageLabel.setText(advantage);
+            winnerBadge.setVisible(isWinner);
 
             if (clockMs >= 0) {
                 clockBadge.setText(formatClock(clockMs));
