@@ -450,7 +450,7 @@ public class LobbyPanel extends JPanel {
     private void withSelectedRoom(java.util.function.Consumer<RoomView> action) {
         int row = roomsTable.getSelectedRow();
         if (row < 0 || row >= visibleRooms.size()) {
-            JOptionPane.showMessageDialog(this, "Selecciona una sala de la tabla primero.", "Aviso", JOptionPane.INFORMATION_MESSAGE);
+            controller.reportNotice("Selecciona una sala de la tabla primero.", true);
             return;
         }
         action.accept(visibleRooms.get(row));
@@ -494,13 +494,13 @@ public class LobbyPanel extends JPanel {
                 label.setText(switch (st) {
                     case "IN_PROGRESS" -> "● En curso";
                     case "WAITING" -> "○ Esperando";
-                    case "CHECK" -> "▲ Jaque";
-                    case "CHECKMATE" -> "★ Jaque mate";
-                    case "RESIGNED" -> "■ Rendición";
-                    case "STALEMATE" -> "◆ Ahogado";
-                    case "DRAW" -> "═ Tablas";
-                    case "TIMEOUT" -> "▲ Tiempo";
-                    case "ABANDONED" -> "✕ Abandono";
+                    case "CHECK" -> "● Jaque";
+                    case "CHECKMATE" -> "● Jaque mate";
+                    case "RESIGNED" -> "● Rendición";
+                    case "STALEMATE" -> "● Ahogado";
+                    case "DRAW" -> "● Tablas";
+                    case "TIMEOUT" -> "● Tiempo";
+                    case "ABANDONED" -> "● Abandono";
                     default -> st;
                 });
             } else if (column == 3 && "Libre".equals(value)) {

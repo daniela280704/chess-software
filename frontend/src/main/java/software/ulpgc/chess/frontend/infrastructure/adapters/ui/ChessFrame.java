@@ -60,6 +60,9 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
     private final JSplitPane mainSplit;
     private final JSplitPane sideSplit;
+    private final JPanel alertBannerWrap;
+    private final JLabel alertLabel;
+    private final Timer alertTimer;
     private final JLabel statusBarLabel;
 
     private final Timer clockUiTimer;
@@ -258,7 +261,44 @@ public class ChessFrame extends JFrame implements ClientObserver {
         contentCards.add(lobbyPanel, CARD_LOBBY);
         contentCards.add(gamePanel, CARD_GAME);
         contentCards.add(historyListPanel, CARD_HISTORY);
-        add(contentCards, BorderLayout.CENTER);
+
+        // ---- Banner unificado de avisos y errores (sin popups JOptionPane ni duplicados) ----
+        alertBannerWrap = new JPanel(new BorderLayout());
+        alertBannerWrap.setBackground(UiTheme.BG_CANVAS);
+        alertBannerWrap.setBorder(new EmptyBorder(12, 18, 0, 18));
+
+        UiTheme.RoundedPanel alertBanner = new UiTheme.RoundedPanel(10, new Color(253, 240, 241), new Color(235, 195, 200), false);
+        alertBanner.setLayout(new BorderLayout(10, 0));
+        alertBanner.setBorder(new EmptyBorder(8, 14, 8, 10));
+
+        alertLabel = new JLabel("");
+        alertLabel.setFont(UiTheme.font(Font.BOLD, 12));
+        alertLabel.setForeground(UiTheme.STATUS_ERR);
+
+        JButton dismissAlertBtn = new JButton("×");
+        dismissAlertBtn.setBorderPainted(false);
+        dismissAlertBtn.setContentAreaFilled(false);
+        dismissAlertBtn.setFocusPainted(false);
+        dismissAlertBtn.setFocusable(false);
+        dismissAlertBtn.setFont(UiTheme.font(Font.BOLD, 15));
+        dismissAlertBtn.setForeground(UiTheme.STATUS_ERR);
+        dismissAlertBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        dismissAlertBtn.setBorder(new EmptyBorder(0, 6, 0, 4));
+        dismissAlertBtn.addActionListener(e -> hideAlertBanner());
+
+        alertBanner.add(alertLabel, BorderLayout.CENTER);
+        alertBanner.add(dismissAlertBtn, BorderLayout.EAST);
+        alertBannerWrap.add(alertBanner, BorderLayout.CENTER);
+        alertBannerWrap.setVisible(false);
+
+        alertTimer = new Timer(6000, e -> hideAlertBanner());
+        alertTimer.setRepeats(false);
+
+        JPanel centerStage = new JPanel(new BorderLayout());
+        centerStage.setBackground(UiTheme.BG_CANVAS);
+        centerStage.add(alertBannerWrap, BorderLayout.NORTH);
+        centerStage.add(contentCards, BorderLayout.CENTER);
+        add(centerStage, BorderLayout.CENTER);
 
         // ---- Barra de estado inferior (oculta en AuthPanel) ----
         statusBarLabel = new JLabel("●  Listo.");
@@ -357,6 +397,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         authTopBar.setVisible(isAuth);
         sidebar.setVisible(!isAuth);
         statusBarLabel.setVisible(!isAuth);
+        hideAlertBanner();
 
         if (!isAuth) {
             updateUserSidebar(controller.username(), controller.isAuthenticated());
@@ -465,7 +506,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
                     lastActiveRoomId = room.id();
                 } else if (!"WAITING".equals(room.status())) {
                     String finishMsg = buildFinishStatusMessage(room);
-                    statusBarLabel.setText("★  " + finishMsg);
+                    statusBarLabel.setText("●  " + finishMsg);
                     statusBarLabel.setForeground(UiTheme.ACCENT_BRAND);
 
                     String finishKey = room.id() + ":" + room.status();
@@ -664,9 +705,35 @@ public class ChessFrame extends JFrame implements ClientObserver {
                 }
                 return;
             }
-            statusBarLabel.setText((isError ? "▲  " : "●  ") + message);
-            statusBarLabel.setForeground(isError ? UiTheme.STATUS_ERR : UiTheme.STATUS_OK);
+            if (isError) {
+                showAlertBanner(message);
+            } else {
+                hideAlertBanner();
+                statusBarLabel.setText("●  " + message);
+                statusBarLabel.setForeground(UiTheme.STATUS_OK);
+            }
         });
+    }
+
+    private void showAlertBanner(String message) {
+        if (message == null || message.isBlank()) {
+            hideAlertBanner();
+            return;
+        }
+        alertLabel.setText("●  " + message.trim());
+        alertBannerWrap.setVisible(true);
+        alertTimer.restart();
+        revalidate();
+        repaint();
+    }
+
+    private void hideAlertBanner() {
+        alertTimer.stop();
+        if (alertBannerWrap != null && alertBannerWrap.isVisible()) {
+            alertBannerWrap.setVisible(false);
+            revalidate();
+            repaint();
+        }
     }
 
     private void runOnEdt(Runnable task) {
