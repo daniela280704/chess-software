@@ -423,7 +423,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             resultDetailLabel.setText(reason);
         } else {
             resultTitleLabel.setIcon(null);
-            resultTitleLabel.setText("STALEMATE".equals(room.status()) ? "◆ Empate por ahogado" : "═ Partida en tablas");
+            resultTitleLabel.setText("STALEMATE".equals(room.status()) ? "● Empate por ahogado" : "● Partida en tablas");
             resultDetailLabel.setText(reason);
         }
         resultBanner.setVisible(true);

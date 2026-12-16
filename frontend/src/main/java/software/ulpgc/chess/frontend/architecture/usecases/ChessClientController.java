@@ -465,6 +465,10 @@ public class ChessClientController {
         realtime.unsubscribe();
     }
 
+    public void reportNotice(String message, boolean isError) {
+        notifyStatus(message, isError);
+    }
+
     private void enterRoom(RoomView room) {
         realtime.unsubscribe();
         this.activeRoom = room;

@@ -220,7 +220,7 @@ public class HistoryListPanel extends JPanel {
     private void openSelectedReplay() {
         int row = table.getSelectedRow();
         if (row < 0 || row >= filteredRooms.size()) {
-            JOptionPane.showMessageDialog(this, "Selecciona una partida de la tabla primero.", "Aviso", JOptionPane.INFORMATION_MESSAGE);
+            controller.reportNotice("Selecciona una partida de la tabla primero.", true);
             return;
         }
         RoomView selected = filteredRooms.get(row);
@@ -234,13 +234,13 @@ public class HistoryListPanel extends JPanel {
         return switch (room.status()) {
             case "IN_PROGRESS" -> "● En curso";
             case "WAITING" -> "○ Esperando";
-            case "CHECK" -> "▲ Jaque";
-            case "CHECKMATE" -> "★ Jaque mate";
-            case "RESIGNED" -> "■ Rendición";
-            case "STALEMATE" -> "◆ Ahogado";
-            case "DRAW" -> "═ Tablas";
-            case "TIMEOUT" -> "▲ Tiempo agotado";
-            case "ABANDONED" -> "✕ Abandono";
+            case "CHECK" -> "● Jaque";
+            case "CHECKMATE" -> "● Jaque mate";
+            case "RESIGNED" -> "● Rendición";
+            case "STALEMATE" -> "● Ahogado";
+            case "DRAW" -> "● Tablas";
+            case "TIMEOUT" -> "● Tiempo agotado";
+            case "ABANDONED" -> "● Abandono";
             default -> room.status();
         };
     }
