@@ -30,14 +30,14 @@ public class RegisterUserUseCase {
 
     public AuthSession execute(String rawUsername, String rawPassword, String rawRecoveryWord) {
         if (rawUsername == null || rawUsername.isBlank()) {
-            throw new ValidationException("El nombre de usuario es obligatorio");
+            throw new ValidationException("Username is required");
         }
         String username = rawUsername.trim();
         if (username.length() < 3 || username.length() > 30) {
-            throw new ValidationException("El nombre de usuario debe tener entre 3 y 30 caracteres");
+            throw new ValidationException("Username must be between 3 and 30 characters");
         }
         if (rawPassword == null || rawPassword.length() < 4) {
-            throw new ValidationException("La contraseña debe tener al menos 4 caracteres");
+            throw new ValidationException("Password must be at least 4 characters long");
         }
         if (userRepository.findByUsername(username).isPresent()) {
             throw new UserAlreadyExistsException(username);
@@ -51,7 +51,7 @@ public class RegisterUserUseCase {
         if (rawRecoveryWord != null && !rawRecoveryWord.isBlank()) {
             String normalizedRecovery = rawRecoveryWord.trim().toLowerCase(Locale.ROOT);
             if (normalizedRecovery.length() < 3) {
-                throw new ValidationException("La palabra de recuperación debe tener al menos 3 caracteres");
+                throw new ValidationException("Recovery word must be at least 3 characters long");
             }
             recoverySalt = passwordHasher.generateSalt();
             recoveryHash = passwordHasher.hash(normalizedRecovery, recoverySalt);

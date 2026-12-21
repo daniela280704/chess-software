@@ -10,8 +10,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Doble de prueba en memoria (Fake) que sustituye al adaptador de persistencia real
- * (SQLite o File) sin modificar ni una línea de los casos de uso.
+ * In-memory test double (Fake) that replaces the real persistence adapter
+ * (SQLite or File) without modifying a single line of the use cases.
  */
 public class InMemoryRoomRepository implements RoomRepository {
 

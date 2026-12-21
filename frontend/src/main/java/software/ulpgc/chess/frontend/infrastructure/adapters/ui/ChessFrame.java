@@ -16,11 +16,11 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 
 /**
- * Ventana principal con disposición estilo Chess.com y paleta Marfil & Nogal:
- * - Pantalla inicial de acceso limpia (AuthPanel).
- * - Menú lateral izquierdo fijo (Jugar, Partida, Histórico + perfil y Cerrar sesión).
- * - Vista de Partida con barras de jugador, capturas y relojes pegadas arriba/abajo del tablero,
- *   y panel derecho con jugadas en 2 columnas, Replay integrado, acciones y chat.
+ * Main application window with a Chess.com-style layout and Ivory & Walnut palette:
+ * - Clean initial access screen (AuthPanel).
+ * - Fixed left sidebar navigation (Play, Game, History + user profile and Sign out).
+ * - Game view with player bars, captured pieces, and clocks anchored above/below the board,
+ *   plus a right panel featuring 2-column move notation, built-in Replay, actions, and chat.
  */
 public class ChessFrame extends JFrame implements ClientObserver {
 
@@ -34,7 +34,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private final CardLayout cardLayout;
     private final JPanel contentCards;
 
-    // Sidebar izquierdo (oculto en AuthPanel)
+    // Left sidebar (hidden on AuthPanel)
     private final JPanel sidebar;
     private final UiTheme.ModernButton navLobbyBtn;
     private final UiTheme.ModernButton navGameBtn;
@@ -43,10 +43,10 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private final JLabel sidebarRoleLabel;
     private final UiTheme.ModernButton signOutBtn;
 
-    // Barra superior ligera (visible solo en AuthPanel)
+    // Minimal top bar (visible only on AuthPanel)
     private final JPanel authTopBar;
 
-    // Vistas
+    // Views
     private final AuthPanel authPanel;
     private final LobbyPanel lobbyPanel;
     private final HistoryListPanel historyListPanel;
@@ -54,7 +54,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private final HistoryReplayPanel historyReplayPanel;
     private final ChatPanel chatPanel;
 
-    // Barras de jugador pegadas arriba (rival) y abajo (tú) del tablero
+    // Player bars anchored above (opponent) and below (you) the board
     private final PlayerBar topPlayerBar;
     private final PlayerBar bottomPlayerBar;
 
@@ -74,7 +74,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private String announcedFinishedKey = null;
 
     public ChessFrame(ChessClientController controller, String serverUrl) {
-        super("Chess Software — Sistema de Salas de Ajedrez");
+        super("Chess Software — Chess Room System");
         this.controller = controller;
         this.displayServer = serverUrl.replace("http://", "");
         this.controller.addObserver(this);
@@ -98,7 +98,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         getContentPane().setBackground(UiTheme.BG_CANVAS);
         setLayout(new BorderLayout());
 
-        // ---- Cabecera minimalista solo para pantalla de Acceso ----
+        // ---- Minimal header shown only on the Sign In screen ----
         authTopBar = new JPanel(new BorderLayout());
         authTopBar.setBackground(UiTheme.BG_HEADER);
         authTopBar.setBorder(BorderFactory.createCompoundBorder(
@@ -116,9 +116,9 @@ public class ChessFrame extends JFrame implements ClientObserver {
         authTopBar.add(authServer, BorderLayout.EAST);
         add(authTopBar, BorderLayout.NORTH);
 
-        // ---- Menú lateral izquierdo fijo (estilo Chess.com en Marfil & Nogal) ----
+        // ---- Fixed left sidebar menu (Chess.com style in Ivory & Walnut) ----
         sidebar = new JPanel(new BorderLayout(0, 16));
-        sidebar.setPreferredSize(new Dimension(186, 0));
+        sidebar.setPreferredSize(new Dimension(192, 0));
         sidebar.setBackground(UiTheme.BG_HEADER);
         sidebar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 0, 1, UiTheme.BORDER_SUBTLE),
@@ -134,11 +134,11 @@ public class ChessFrame extends JFrame implements ClientObserver {
         sideBrand.setForeground(UiTheme.ACCENT_BRAND);
         sideBrand.setFont(UiTheme.font(Font.BOLD, 14));
         sideBrand.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sideBrand.setBorder(new EmptyBorder(0, 4, 16, 0));
+        sideBrand.setBorder(new EmptyBorder(0, 4, 16, 8));
 
-        navLobbyBtn = createSidebarNavButton("Jugar");
-        navGameBtn = createSidebarNavButton("Partida");
-        navHistoryBtn = createSidebarNavButton("Histórico");
+        navLobbyBtn = createSidebarNavButton("Play");
+        navGameBtn = createSidebarNavButton("Game");
+        navHistoryBtn = createSidebarNavButton("History");
 
         navLobbyBtn.addActionListener(e -> {
             controller.dispatch(controller::refreshRooms);
@@ -157,7 +157,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         sidebarTop.add(Box.createVerticalStrut(6));
         sidebarTop.add(navHistoryBtn);
 
-        // Bloque inferior del sidebar: perfil + servidor + cerrar sesión
+        // Sidebar bottom section: profile + server + sign out
         JPanel sidebarBottom = new JPanel();
         sidebarBottom.setLayout(new BoxLayout(sidebarBottom, BoxLayout.Y_AXIS));
         sidebarBottom.setOpaque(false);
@@ -168,12 +168,12 @@ public class ChessFrame extends JFrame implements ClientObserver {
         profileBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         profileBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 84));
 
-        sidebarUserLabel = new JLabel("● Usuario");
+        sidebarUserLabel = new JLabel("● User");
         sidebarUserLabel.setFont(UiTheme.font(Font.BOLD, 13));
         sidebarUserLabel.setForeground(UiTheme.TEXT_PRIMARY);
         sidebarUserLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        sidebarRoleLabel = new JLabel("Invitado");
+        sidebarRoleLabel = new JLabel("Guest");
         sidebarRoleLabel.setFont(UiTheme.font(Font.PLAIN, 11));
         sidebarRoleLabel.setForeground(UiTheme.TEXT_SECONDARY);
         sidebarRoleLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -190,7 +190,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         profileBox.add(Box.createVerticalStrut(1));
         profileBox.add(sidebarServerLabel);
 
-        signOutBtn = UiTheme.createSoftButton("Cerrar sesión", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        signOutBtn = UiTheme.createSoftButton("Sign out", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
         signOutBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
         signOutBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         signOutBtn.setFont(UiTheme.font(Font.BOLD, 12));
@@ -204,7 +204,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         sidebar.add(sidebarBottom, BorderLayout.SOUTH);
         add(sidebar, BorderLayout.WEST);
 
-        // ---- Vistas principales mediante CardLayout ----
+        // ---- Main views managed via CardLayout ----
         cardLayout = new CardLayout();
         contentCards = new JPanel(cardLayout);
         contentCards.setBackground(UiTheme.BG_CANVAS);
@@ -217,7 +217,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         lobbyPanel = new LobbyPanel(controller);
         historyListPanel = new HistoryListPanel(controller);
 
-        // ---- Vista de Partida (Tablero + Barras de jugador arriba/abajo + Panel derecho) ----
+        // ---- Game view (Board + Top/Bottom player bars + Right side panel) ----
         JPanel gamePanel = new JPanel(new BorderLayout());
         gamePanel.setBackground(UiTheme.BG_CANVAS);
         gamePanel.setBorder(new EmptyBorder(14, 18, 14, 18));
@@ -262,7 +262,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
         contentCards.add(gamePanel, CARD_GAME);
         contentCards.add(historyListPanel, CARD_HISTORY);
 
-        // ---- Banner unificado de avisos y errores (sin popups JOptionPane ni duplicados) ----
+        // ---- Unified notice and error banner (no JOptionPane popups or duplicates) ----
         alertBannerWrap = new JPanel(new BorderLayout());
         alertBannerWrap.setBackground(UiTheme.BG_CANVAS);
         alertBannerWrap.setBorder(new EmptyBorder(12, 18, 0, 18));
@@ -300,8 +300,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
         centerStage.add(contentCards, BorderLayout.CENTER);
         add(centerStage, BorderLayout.CENTER);
 
-        // ---- Barra de estado inferior (oculta en AuthPanel) ----
-        statusBarLabel = new JLabel("●  Listo.");
+        // ---- Bottom status bar (hidden on AuthPanel) ----
+        statusBarLabel = new JLabel("●  Ready.");
         statusBarLabel.setOpaque(true);
         statusBarLabel.setBackground(UiTheme.BG_HEADER);
         statusBarLabel.setForeground(UiTheme.STATUS_OK);
@@ -352,28 +352,28 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private void updateUserSidebar(String username, boolean authenticated) {
         if (authenticated) {
             sidebarUserLabel.setText("● " + username);
-            sidebarRoleLabel.setText("Cuenta verificada");
-            signOutBtn.setText("Cerrar sesión");
+            sidebarRoleLabel.setText("Verified account");
+            signOutBtn.setText("Sign out");
         } else {
             sidebarUserLabel.setText("○ " + username);
-            sidebarRoleLabel.setText("Modo invitado");
-            signOutBtn.setText("Cambiar cuenta");
+            sidebarRoleLabel.setText("Guest mode");
+            signOutBtn.setText("Switch account");
         }
         setTitle("Chess Software — " + username
                 + (controller.activeRoom() != null
-                ? " | Sala " + controller.activeRoom().code() + " (" + controller.activeRoom().name() + ")"
+                ? " | Room " + controller.activeRoom().code() + " (" + controller.activeRoom().name() + ")"
                 : ""));
     }
 
     private String promptPromotionChoice(software.ulpgc.chess.core.model.board.Color color) {
         String[] labels = color == software.ulpgc.chess.core.model.board.Color.White
-                ? new String[]{"♕ Dama", "♖ Torre", "♗ Alfil", "♘ Caballo"}
-                : new String[]{"♛ Dama", "♜ Torre", "♝ Alfil", "♞ Caballo"};
+                ? new String[]{"♕ Queen", "♖ Rook", "♗ Bishop", "♘ Knight"}
+                : new String[]{"♛ Queen", "♜ Rook", "♝ Bishop", "♞ Knight"};
         String[] codes = {"Q", "R", "B", "N"};
         int choice = JOptionPane.showOptionDialog(
                 this,
-                "Elige la pieza para coronar tu peón:",
-                "Coronación de peón",
+                "Choose the piece to promote your pawn:",
+                "Pawn Promotion",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
                 null,
@@ -405,9 +405,9 @@ public class ChessFrame extends JFrame implements ClientObserver {
             styleNav(navGameBtn, isGame);
             styleNav(navHistoryBtn, isHistory);
             boolean hasLiveGame = controller.activeRoom() != null && controller.activeRoom().isActiveGame();
-            navGameBtn.setText(hasLiveGame && !isGame ? "● Partida" : "Partida");
+            navGameBtn.setText(hasLiveGame && !isGame ? "● Game" : "Game");
         } else {
-            setTitle("Chess Software — Acceso");
+            setTitle("Chess Software — Sign In");
         }
     }
 
@@ -497,7 +497,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
             if (room != null && (CARD_LOBBY.equals(currentCard) || CARD_HISTORY.equals(currentCard))) {
                 showCard(CARD_GAME);
             } else if (room == null) {
-                navGameBtn.setText("Partida");
+                navGameBtn.setText("Game");
                 lastActiveRoomId = null;
             }
 
@@ -523,13 +523,13 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private String buildFinishStatusMessage(RoomView room) {
         String reason = HistoryReplayPanel.describeFinishReason(room);
         if (room.winner() != null && !room.winner().isBlank()) {
-            return "Partida finalizada — Ganador: " + room.winner() + " (" + reason + ")";
+            return "Game over — Winner: " + room.winner() + " (" + reason + ")";
         }
-        return "Partida finalizada en tablas (" + reason + ")";
+        return "Game over in a draw (" + reason + ")";
     }
 
     private void showGameOverDialog(RoomView room) {
-        JDialog dialog = new JDialog(this, "Fin de la partida", true);
+        JDialog dialog = new JDialog(this, "Game Over", true);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         dialog.setResizable(false);
 
@@ -549,8 +549,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
         iconLbl.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         String headline = !hasWinner
-                ? ("STALEMATE".equals(room.status()) ? "Empate por ahogado" : "Tablas")
-                : (iWon ? "¡Has ganado!" : (iPlayed ? "Victoria de " + room.winner() : "Ganó " + room.winner()));
+                ? ("STALEMATE".equals(room.status()) ? "Draw by stalemate" : "Draw")
+                : (iWon ? "You won!" : (iPlayed ? "Victory for " + room.winner() : room.winner() + " won"));
         JLabel titleLbl = new JLabel(headline);
         titleLbl.setFont(UiTheme.font(Font.BOLD, 20));
         titleLbl.setForeground(UiTheme.ACCENT_BRAND);
@@ -558,7 +558,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
 
         String reason = HistoryReplayPanel.describeFinishReason(room);
         String detailText = hasWinner
-                ? "Ganador: " + room.winner() + "  ·  " + reason
+                ? "Winner: " + room.winner() + "  ·  " + reason
                 : reason;
         JLabel detailLbl = new JLabel(detailText);
         detailLbl.setFont(UiTheme.font(Font.PLAIN, 13));
@@ -569,20 +569,20 @@ public class ChessFrame extends JFrame implements ClientObserver {
         btnRow.setOpaque(false);
         btnRow.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        UiTheme.ModernButton replayBtn = UiTheme.createButton("Ver Replay", UiTheme.ACCENT_BRAND);
+        UiTheme.ModernButton replayBtn = UiTheme.createButton("View Replay", UiTheme.ACCENT_BRAND);
         replayBtn.addActionListener(e -> {
             dialog.dispose();
             controller.dispatch(() -> controller.openHistoryReplay(room.id()));
         });
 
-        UiTheme.ModernButton lobbyBtn = UiTheme.createSoftButton("Volver al Lobby", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton lobbyBtn = UiTheme.createSoftButton("Back to Lobby", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         lobbyBtn.addActionListener(e -> {
             dialog.dispose();
             controller.dispatch(controller::refreshRooms);
             showCard(CARD_LOBBY);
         });
 
-        UiTheme.ModernButton closeBtn = UiTheme.createSoftButton("Ver tablero", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        UiTheme.ModernButton closeBtn = UiTheme.createSoftButton("View Board", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
         closeBtn.addActionListener(e -> dialog.dispose());
 
         btnRow.add(replayBtn);
@@ -607,7 +607,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
     private void refreshPlayerBars() {
         RoomView room = controller.activeRoom();
         if (room == null) {
-            topPlayerBar.setEmpty("Rival");
+            topPlayerBar.setEmpty("Opponent");
             bottomPlayerBar.setEmpty(controller.username());
             return;
         }
@@ -621,10 +621,10 @@ public class ChessFrame extends JFrame implements ClientObserver {
         long wMs = room.hasClock() ? Math.max(0L, room.whiteTimeMillis() - (whiteTurn ? elapsed : 0L)) : -1L;
         long bMs = room.hasClock() ? Math.max(0L, room.blackTimeMillis() - (blackTurn ? elapsed : 0L)) : -1L;
 
-        String whiteName = room.whitePlayer() + (room.isWhite(controller.username()) ? " (Tú)" : "");
+        String whiteName = room.whitePlayer() + (room.isWhite(controller.username()) ? " (You)" : "");
         String blackName = room.blackPlayer() != null
-                ? room.blackPlayer() + (room.isBlack(controller.username()) ? " (Tú)" : "")
-                : "Esperando rival...";
+                ? room.blackPlayer() + (room.isBlack(controller.username()) ? " (You)" : "")
+                : "Waiting for opponent...";
 
         String capWhite = formatCaptured(mat != null ? mat.capturedByWhite() : null);
         String capBlack = formatCaptured(mat != null ? mat.capturedByBlack() : null);
@@ -637,11 +637,11 @@ public class ChessFrame extends JFrame implements ClientObserver {
         boolean blackWinner = finishedWithWinner && room.blackPlayer() != null && room.winner().equalsIgnoreCase(room.blackPlayer());
 
         if (flipped) {
-            // Jugador abajo = Negras, Rival arriba = Blancas
+            // Bottom player = Black, Top opponent = White
             topPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn, whiteWinner);
             bottomPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn, blackWinner);
         } else {
-            // Jugador abajo = Blancas, Rival arriba = Negras
+            // Bottom player = White, Top opponent = Black
             topPlayerBar.update(false, blackName, capBlack, advBlack, bMs, blackTurn, blackWinner);
             bottomPlayerBar.update(true, whiteName, capWhite, advWhite, wMs, whiteTurn, whiteWinner);
         }
@@ -745,8 +745,8 @@ public class ChessFrame extends JFrame implements ClientObserver {
     }
 
     /**
-     * Barra compacta de jugador (color, nombre, piezas capturadas, ventaja y reloj)
-     * anclada directamente encima y debajo del tablero al estilo Chess.com.
+     * Compact player bar (color, name, captured pieces, material advantage, and clock)
+     * anchored directly above and below the board in Chess.com style.
      */
     private static class PlayerBar extends UiTheme.RoundedPanel {
         private final JLabel colorDot;
@@ -780,7 +780,7 @@ public class ChessFrame extends JFrame implements ClientObserver {
             advantageLabel.setFont(UiTheme.font(Font.BOLD, 12));
             advantageLabel.setForeground(UiTheme.STATUS_OK);
 
-            winnerBadge = UiTheme.createBadge("Ganador", UiTheme.ACCENT_BRAND, Color.WHITE);
+            winnerBadge = UiTheme.createBadge("Winner", UiTheme.ACCENT_BRAND, Color.WHITE);
             winnerBadge.setIcon(UiTheme.createCrownIcon(Color.WHITE, 12));
             winnerBadge.setIconTextGap(5);
             winnerBadge.setFont(UiTheme.font(Font.BOLD, 11));

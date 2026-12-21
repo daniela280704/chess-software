@@ -42,7 +42,7 @@ class RoomUseCasesTest {
 
     @Test
     void fullRoomLifecycleWithTwoPlayersSpectatorMovesHistoryAndChat() {
-        Room created = createRoom.execute("Partida IS2", "Alice");
+        Room created = createRoom.execute("SE2 Game", "Alice");
         assertEquals(GameStatus.WAITING, created.game().status());
         assertEquals(6, created.code().length());
 
@@ -62,7 +62,7 @@ class RoomUseCasesTest {
         makeMove.execute(created.id(), "Alice", "e4", "d5", null);
 
         // Chat
-        Room withChat = sendChat.execute(created.id(), "Alice", "Buena partida!");
+        Room withChat = sendChat.execute(created.id(), "Alice", "Good game!");
         assertEquals(1, withChat.chatMessages().size());
 
         // History via Iterator + MaterialEvaluator
@@ -81,9 +81,9 @@ class RoomUseCasesTest {
 
     @Test
     void rejectsIllegalMovesWrongTurnNonExistentRoomAndResignEndsGame() {
-        assertThrows(RoomNotFoundException.class, () -> makeMove.execute("no-existe", "Alice", "e2", "e4", null));
+        assertThrows(RoomNotFoundException.class, () -> makeMove.execute("non-existent", "Alice", "e2", "e4", null));
 
-        Room room = createRoom.execute("Test Errores", "Alice");
+        Room room = createRoom.execute("Error Test", "Alice");
         // Cannot move before opponent joins
         assertThrows(InvalidMoveException.class, () -> makeMove.execute(room.id(), "Alice", "e2", "e4", null));
 

@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>frontend</artifactId>
-    <name>Chess Frontend - UI Swing Hexagonal Ligera</name>
+    <name>Chess Frontend - Lightweight Hexagonal Swing UI</name>
 
     <dependencies>
         <dependency>

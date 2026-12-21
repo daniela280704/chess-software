@@ -68,13 +68,13 @@ class DrawDetectorTest {
 
         assertTrue(DrawDetector.isThreefoldRepetition(game));
         assertEquals(GameStatus.DRAW, validator.evaluateGameStatus(game));
-        assertEquals("Tablas por triple repetición", DrawDetector.detectDrawReason(game).orElseThrow());
+        assertEquals("Draw by threefold repetition", DrawDetector.detectDrawReason(game).orElseThrow());
     }
 
     @Test
     void detectsFiftyMoveRuleAndResetsOnPawnMove() {
         Game game = new Game();
-        // 25 ciclos de 4 medias jugadas con caballos = 100 medias jugadas sin peón ni captura
+        // 25 cycles of 4 half-moves with knights = 100 half-moves without a pawn move or capture
         for (int i = 0; i < 25; i++) {
             game.appendMove(Move.of("g1", "f3"));
             game.appendMove(Move.of("g8", "f6"));
@@ -84,7 +84,7 @@ class DrawDetectorTest {
         assertEquals(100, DrawDetector.halfMoveClock(game));
         assertTrue(DrawDetector.isFiftyMoveRule(game));
 
-        // Un movimiento de peón reinicia el contador de 50 movimientos a 0
+        // A pawn move resets the 50-move half-move clock to 0
         game.appendMove(Move.of("e2", "e4"));
         assertEquals(0, DrawDetector.halfMoveClock(game));
         assertFalse(DrawDetector.isFiftyMoveRule(game));
@@ -97,12 +97,12 @@ class DrawDetectorTest {
         Instant t0 = Instant.parse("2026-12-09T12:00:00Z");
         game.startClockIfNeeded(t0);
 
-        // Blancas tardan 4 segundos y reciben +2s de incremento -> 8s restantes
+        // White takes 4 seconds and receives a +2s increment -> 8s remaining
         boolean flagged = game.consumeTurnTime(Color.White, t0.plusSeconds(4));
         assertFalse(flagged);
         assertEquals(8_000L, game.whiteTimeMillis());
 
-        // Negras tardan 11 segundos (>10s) -> caída de bandera
+        // Black takes 11 seconds (>10s) -> flag fall
         boolean blackFlagged = game.consumeTurnTime(Color.Black, t0.plusSeconds(15));
         assertTrue(blackFlagged);
         assertEquals(0L, game.blackTimeMillis());

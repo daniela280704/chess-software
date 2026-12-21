@@ -12,8 +12,8 @@ import software.ulpgc.chess.frontend.infrastructure.config.FrontendConfig;
 import javax.swing.SwingUtilities;
 
 /**
- * Composition Root del frontend: inyecta los adaptadores HTTP/WebSocket en el controlador
- * y arranca la interfaz gráfica Swing.
+ * Frontend Composition Root: injects the HTTP/WebSocket adapters into the controller
+ * and launches the Swing graphical user interface.
  */
 public class FrontendMain {
 

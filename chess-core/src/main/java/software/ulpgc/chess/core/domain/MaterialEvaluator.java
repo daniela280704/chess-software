@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Aportación propia: Evaluador de balance material y piezas capturadas.
- * Utiliza Java Streams para calcular puntuaciones de forma declarativa y pura.
+ * Custom feature: Evaluator for material balance and captured pieces.
+ * Uses Java Streams to compute scores declaratively and purely.
  */
 public final class MaterialEvaluator {
 
@@ -24,9 +24,9 @@ public final class MaterialEvaluator {
             List<Piece> capturedByBlack
     ) {
         public String formattedBalance() {
-            if (balance > 0) return "+" + balance + " Blancas";
-            if (balance < 0) return "+" + Math.abs(balance) + " Negras";
-            return "Igualado (0)";
+            if (balance > 0) return "+" + balance + " White";
+            if (balance < 0) return "+" + Math.abs(balance) + " Black";
+            return "Equal (0)";
         }
     }
 

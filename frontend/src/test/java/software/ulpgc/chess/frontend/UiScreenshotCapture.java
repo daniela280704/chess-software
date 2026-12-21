@@ -18,8 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Utilidad reproducible para generar las capturas reales del README
- * ejecutando la interfaz Swing contra un backend HTTP/WebSocket real.
+ * Reproducible utility to generate real README screenshots
+ * by running the Swing UI against a live HTTP/WebSocket backend.
  */
 public class UiScreenshotCapture {
 
@@ -38,16 +38,16 @@ public class UiScreenshotCapture {
         ChessClientController alice = new ChessClientController(http1, ws1, "Elena");
         ChessClientController bob = new ChessClientController(http2, ws2, "Marcos");
 
-        // Autenticar cuentas reales con PBKDF2 + Bearer token
-        alice.register("Elena", "ajedrez2026");
-        bob.register("Marcos", "ajedrez2026");
+        // Authenticate real accounts with PBKDF2 + Bearer token
+        alice.register("Elena", "chess2026");
+        bob.register("Marcos", "chess2026");
 
-        // Preparar dos salas reales en el backend (una en curso 10+0 y otra en espera 5+0)
-        alice.createRoom("Copa Primavera ULPGC", 600L, 0L);
+        // Prepare two real rooms on the backend (one live 10+0 and one waiting 5+0)
+        alice.createRoom("ULPGC Spring Cup", 600L, 0L);
         String room1Code = alice.activeRoom().code();
         bob.joinRoomByCode(room1Code, false);
 
-        // Jugar varias jugadas reales incluyendo capturas y chat
+        // Play several real moves including captures and chat
         alice.refreshActiveRoom();
         alice.makeMove("e2", "e4", null);
         bob.refreshActiveRoom();
@@ -62,15 +62,15 @@ public class UiScreenshotCapture {
         bob.makeMove("d8", "d5", null);
         alice.refreshActiveRoom();
         alice.makeMove("b1", "c3", null);
-        alice.sendChat("Buena apertura, ¡atacando tu dama en d5!");
+        alice.sendChat("Nice opening, attacking your queen on d5!");
         bob.refreshActiveRoom();
-        bob.sendChat("¡Buen golpe! Voy a retirarla a a5.");
+        bob.sendChat("Good move! Retreating to a5.");
         bob.makeMove("d5", "a5", null);
 
-        // Segunda sala abierta para enriquecer la tabla del lobby
-        new HttpChessServiceAdapter(serverUrl).createRoom("Partida Rápida IS2", "Laura", 300L, 0L);
+        // Second open room to enrich the lobby table
+        new HttpChessServiceAdapter(serverUrl).createRoom("Quick Match IS2", "Laura", 300L, 0L);
 
-        // Renderizar la ventana real en EDT y guardar capturas PNG
+        // Render the real window on the EDT and save PNG screenshots
         ChessFrame[] holder = new ChessFrame[1];
         SwingUtilities.invokeAndWait(() -> {
             UiTheme.applyLookAndFeel();
@@ -78,36 +78,36 @@ public class UiScreenshotCapture {
             holder[0] = frame;
             frame.onAuthChanged(alice.username(), alice.isAuthenticated());
             frame.setSize(1200, 760);
-            frame.setLocation(-2000, -2000); // fuera de pantalla si hay entorno gráfico
+            frame.setLocation(-2000, -2000); // off-screen when a graphical environment is present
             frame.setVisible(true);
 
-            // 0. Captura de la pantalla inicial de acceso (Iniciar sesión / Registrarte / Invitado)
+            // 0. Screenshot of the initial Sign In screen (Sign in / Sign up / Guest)
             frame.selectTab(-1);
             layoutAndSave(frame, outDir.resolve("00-acceso-cuenta.png").toFile());
 
-            // 1. Captura del Lobby con salas disponibles
+            // 1. Screenshot of the Lobby with available rooms
             alice.refreshRooms();
             frame.onRoomsUpdated(alice.rooms());
             frame.selectTab(0);
             layoutAndSave(frame, outDir.resolve("01-lobby-salas.png").toFile());
 
-            // 2. Captura de la Sala activa y Tablero en partida (seleccionando alfil f1 para mostrar casillas legales)
+            // 2. Screenshot of the active Room and live Board (selecting f1 bishop to show legal targets)
             alice.refreshActiveRoom();
             frame.onActiveRoomUpdated(alice.activeRoom());
             alice.selectSquare(Square.of("f1"));
             frame.onSelectionChanged();
-            frame.onStatusMessage("Conectado en tiempo real (WebSocket) — Marcos jugó Qd5-a5", false);
+            frame.onStatusMessage("Connected in real time (WebSocket) — Marcos played Qd5-a5", false);
             frame.selectTab(1);
             layoutAndSave(frame, outDir.resolve("02-tablero-partida.png").toFile());
 
-            // 3. Captura del Histórico y Modo Replay paso a paso (en la jugada 5: e4xd5)
+            // 3. Screenshot of History and step-by-step Replay Mode (at move 5: e4xd5)
             alice.openHistoryReplay(alice.activeRoom().id());
             alice.setReplayIndex(5);
             frame.onReplayUpdated(alice.activeHistory(), alice.replayIndex(), true);
             layoutAndSave(frame, outDir.resolve("03-historico-replay.png").toFile());
         });
 
-        // Opcional: captura en tamaño reducido (920x640) para verificación responsive real con eventos EDT
+        // Optional: capture at compact size (920x640) for real responsive verification with EDT events
         if (args.length > 3 && !args[3].isBlank()) {
             Path compactDir = Path.of(args[3]);
             Files.createDirectories(compactDir);
@@ -131,7 +131,7 @@ public class UiScreenshotCapture {
 
         ws1.unsubscribe();
         ws2.unsubscribe();
-        System.out.println("Capturas generadas correctamente en " + outDir.toAbsolutePath());
+        System.out.println("Screenshots generated successfully in " + outDir.toAbsolutePath());
         System.exit(0);
     }
 
@@ -145,7 +145,7 @@ public class UiScreenshotCapture {
             g2.dispose();
             ImageIO.write(image, "png", outputFile);
         } catch (Exception e) {
-            throw new RuntimeException("Error guardando captura " + outputFile, e);
+            throw new RuntimeException("Error saving screenshot " + outputFile, e);
         }
     }
 }

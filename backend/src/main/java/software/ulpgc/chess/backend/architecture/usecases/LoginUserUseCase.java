@@ -21,14 +21,14 @@ public class LoginUserUseCase {
 
     public RegisterUserUseCase.AuthSession execute(String rawUsername, String rawPassword) {
         if (rawUsername == null || rawUsername.isBlank() || rawPassword == null || rawPassword.isBlank()) {
-            throw new ValidationException("Debe indicar usuario y contraseña");
+            throw new ValidationException("Username and password are required");
         }
         String username = rawUsername.trim();
         UserAccount account = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UnauthorizedException("Usuario o contraseña incorrectos"));
+                .orElseThrow(() -> new UnauthorizedException("Invalid username or password"));
 
         if (!passwordHasher.verify(rawPassword, account.salt(), account.passwordHash())) {
-            throw new UnauthorizedException("Usuario o contraseña incorrectos");
+            throw new UnauthorizedException("Invalid username or password");
         }
 
         String token = tokenService.issueToken(account.username());

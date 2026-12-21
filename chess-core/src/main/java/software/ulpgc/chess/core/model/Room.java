@@ -34,10 +34,10 @@ public class Room {
             Instant createdAt,
             Instant updatedAt
     ) {
-        this.id = Objects.requireNonNull(id, "El id de sala no puede ser nulo");
-        this.code = Objects.requireNonNull(code, "El código de sala no puede ser nulo");
-        this.name = Objects.requireNonNull(name, "El nombre de sala no puede ser nulo");
-        this.whitePlayer = Objects.requireNonNull(whitePlayer, "El jugador de blancas no puede ser nulo");
+        this.id = Objects.requireNonNull(id, "Room id cannot be null");
+        this.code = Objects.requireNonNull(code, "Room code cannot be null");
+        this.name = Objects.requireNonNull(name, "Room name cannot be null");
+        this.whitePlayer = Objects.requireNonNull(whitePlayer, "White player cannot be null");
         this.blackPlayer = blackPlayer;
         this.spectators = new ArrayList<>(spectators == null ? List.of() : spectators);
         this.game = game == null ? new Game() : game;

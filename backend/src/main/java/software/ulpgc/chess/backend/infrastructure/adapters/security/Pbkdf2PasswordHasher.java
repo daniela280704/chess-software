@@ -9,7 +9,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 
 /**
- * Adaptador de seguridad que hashea contraseñas con PBKDF2WithHmacSHA256 y salt aleatorio.
+ * Security adapter that hashes passwords using PBKDF2WithHmacSHA256 and a random salt.
  */
 public class Pbkdf2PasswordHasher implements PasswordHasher {
 
@@ -36,7 +36,7 @@ public class Pbkdf2PasswordHasher implements PasswordHasher {
             byte[] encoded = skf.generateSecret(spec).getEncoded();
             return Base64.getEncoder().encodeToString(encoded);
         } catch (Exception e) {
-            throw new IllegalStateException("Error calculando hash PBKDF2", e);
+            throw new IllegalStateException("Error computing PBKDF2 hash", e);
         }
     }
 

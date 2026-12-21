@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Adaptador Gson que implementa el puerto {@link RoomSerializer} para persistencia en ficheros.
+ * Gson adapter implementing the {@link RoomSerializer} port for file-based persistence.
  */
 public class GsonRoomSerializer implements RoomSerializer {
 

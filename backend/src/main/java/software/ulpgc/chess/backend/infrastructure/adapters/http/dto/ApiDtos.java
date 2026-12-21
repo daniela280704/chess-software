@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * DTOs de transporte HTTP/WebSocket completamente separados del modelo de dominio.
+ * HTTP/WebSocket transport DTOs completely separated from the domain model.
  */
 public final class ApiDtos {
 

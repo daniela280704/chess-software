@@ -39,8 +39,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Adaptador de entrada HTTP REST + WebSocket sobre Javalin 6.
- * Delega toda la lógica de negocio en los casos de uso inyectados.
+ * HTTP REST + WebSocket input adapter built on Javalin 6.
+ * Delegates all business logic to the injected use cases.
  */
 public class JavalinHttpServer {
 
@@ -148,7 +148,7 @@ public class JavalinHttpServer {
                 Operation.Output.json(200, gson.toJson(Map.of(
                         "service", "chess-backend",
                         "status", "UP",
-                        "note", "Este es el backend REST/WebSocket. Usa el cliente Swing (FrontendMain) o consulta los endpoints /api/*",
+                        "note", "This is the REST/WebSocket backend. Use the Swing client (FrontendMain) or query the /api/* endpoints",
                         "endpoints", List.of(
                                 "GET /api/health",
                                 "POST /api/auth/register",
@@ -166,7 +166,7 @@ public class JavalinHttpServer {
                                 "POST /api/rooms/{id}/draw/offer",
                                 "POST /api/rooms/{id}/draw/respond",
                                 "POST /api/rooms/{id}/chat",
-                                "WS /ws/rooms/{id}?player={usuario}"
+                                "WS /ws/rooms/{id}?player={username}"
                         )
                 )))));
 
@@ -195,9 +195,9 @@ public class JavalinHttpServer {
 
         javalin.get("/api/auth/me", ctx -> execute(ctx, input -> {
             String token = extractBearerToken(ctx)
-                    .orElseThrow(() -> new UnauthorizedException("Falta el token de sesión (Authorization: Bearer)"));
+                    .orElseThrow(() -> new UnauthorizedException("Missing session token (Authorization: Bearer)"));
             String username = tokenService.resolveUsername(token)
-                    .orElseThrow(() -> new UnauthorizedException("Token de sesión inválido o expirado"));
+                    .orElseThrow(() -> new UnauthorizedException("Invalid or expired session token"));
             return Operation.Output.json(200, gson.toJson(Map.of("username", username)));
         }));
 
@@ -319,33 +319,33 @@ public class JavalinHttpServer {
                         .result(gson.toJson(new ApiDtos.ErrorDto("BAD_REQUEST", e.getMessage()))));
         javalin.exception(Exception.class, (e, ctx) ->
                 ctx.status(500).contentType("application/json; charset=utf-8")
-                        .result(gson.toJson(new ApiDtos.ErrorDto("INTERNAL_ERROR", "Error interno del servidor: " + e.getMessage()))));
+                        .result(gson.toJson(new ApiDtos.ErrorDto("INTERNAL_ERROR", "Internal server error: " + e.getMessage()))));
     }
 
     /**
-     * Resuelve y valida la identidad del usuario:
-     * - Si llega Authorization: Bearer, exige token válido y coherencia con el usuario indicado.
-     * - Si no llega token, rechaza si la cuenta está registrada o si --auth-required=true.
+     * Resolves and validates the user's identity:
+     * - If Authorization: Bearer is provided, requires a valid token matching the specified user.
+     * - If no token is provided, rejects if the account is registered or if --auth-required=true.
      */
     private String resolveActor(Context ctx, String requestedPlayer) {
         Optional<String> rawToken = extractBearerToken(ctx);
         if (rawToken.isPresent()) {
             String authenticated = tokenService.resolveUsername(rawToken.get())
-                    .orElseThrow(() -> new UnauthorizedException("Token de sesión inválido o expirado"));
+                    .orElseThrow(() -> new UnauthorizedException("Invalid or expired session token"));
             if (requestedPlayer != null && !requestedPlayer.isBlank()
                     && !requestedPlayer.trim().equalsIgnoreCase(authenticated)) {
-                throw new UnauthorizedException("El token pertenece a '" + authenticated
-                        + "' y no puede actuar como '" + requestedPlayer + "'");
+                throw new UnauthorizedException("Token belongs to '" + authenticated
+                        + "' and cannot act as '" + requestedPlayer + "'");
             }
             return authenticated;
         }
         if (authRequired) {
-            throw new UnauthorizedException("Es obligatorio iniciar sesión para realizar esta operación");
+            throw new UnauthorizedException("Authentication is required to perform this operation");
         }
         if (requestedPlayer != null && !requestedPlayer.isBlank()
                 && userRepository.findByUsername(requestedPlayer.trim()).isPresent()) {
-            throw new UnauthorizedException("La cuenta '" + requestedPlayer.trim()
-                    + "' está registrada; inicia sesión con tu contraseña");
+            throw new UnauthorizedException("Account '" + requestedPlayer.trim()
+                    + "' is registered; please log in with your password");
         }
         return requestedPlayer;
     }
@@ -380,16 +380,16 @@ public class JavalinHttpServer {
 
     private <T> T parseBody(String body, Class<T> type) {
         if (body == null || body.isBlank()) {
-            throw new ValidationException("El cuerpo JSON de la petición no puede estar vacío");
+            throw new ValidationException("Request JSON body cannot be empty");
         }
         try {
             T parsed = gson.fromJson(body, type);
             if (parsed == null) {
-                throw new ValidationException("Cuerpo JSON inválido");
+                throw new ValidationException("Invalid JSON body");
             }
             return parsed;
         } catch (JsonSyntaxException e) {
-            throw new ValidationException("JSON mal formado: " + e.getMessage());
+            throw new ValidationException("Malformed JSON: " + e.getMessage());
         }
     }
 }

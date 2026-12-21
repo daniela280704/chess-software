@@ -10,7 +10,7 @@ import java.util.Set;
 public record State(Color side, Set<CastlingRight> castlingRights, Square enPassantTarget) {
 
     public State {
-        Objects.requireNonNull(side, "El turno no puede ser nulo");
+        Objects.requireNonNull(side, "Side to move cannot be null");
         castlingRights = castlingRights == null ? Set.of() : Set.copyOf(castlingRights);
     }
 

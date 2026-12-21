@@ -15,9 +15,9 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * Doble de prueba (Fake) del puerto {@link ChessServicePort} del frontend.
- * Demuestra que el adaptador HTTP puede sustituirse sin modificar el controlador
- * ni los casos de uso de interacción.
+ * Test double (Fake) for the frontend {@link ChessServicePort}.
+ * Demonstrates that the HTTP adapter can be replaced without modifying
+ * the controller or interaction use cases.
  */
 public class FakeChessServicePort implements ChessServicePort {
 
@@ -31,7 +31,7 @@ public class FakeChessServicePort implements ChessServicePort {
     @Override
     public AuthSessionView register(String username, String password, String recoveryWord) {
         if (users.containsKey(username)) {
-            throw new BackendApiException(409, "USER_ALREADY_EXISTS", "Usuario ya existe");
+            throw new BackendApiException(409, "USER_ALREADY_EXISTS", "User already exists");
         }
         users.put(username, password);
         if (recoveryWord != null && !recoveryWord.isBlank()) {
@@ -44,7 +44,7 @@ public class FakeChessServicePort implements ChessServicePort {
     public AuthSessionView login(String username, String password) {
         String stored = users.get(username);
         if (stored == null || !stored.equals(password)) {
-            throw new BackendApiException(401, "UNAUTHORIZED", "Credenciales incorrectas");
+            throw new BackendApiException(401, "UNAUTHORIZED", "Invalid credentials");
         }
         return new AuthSessionView(username, "fake-token-" + username);
     }
@@ -54,7 +54,7 @@ public class FakeChessServicePort implements ChessServicePort {
         String storedRecovery = recoveryWords.get(username);
         if (storedRecovery == null || recoveryWord == null
                 || !storedRecovery.equals(recoveryWord.trim().toLowerCase())) {
-            throw new BackendApiException(401, "UNAUTHORIZED", "Usuario o palabra de recuperación incorrectos");
+            throw new BackendApiException(401, "UNAUTHORIZED", "Invalid username or recovery word");
         }
         users.put(username, newPassword);
         return new AuthSessionView(username, "fake-token-" + username);
@@ -101,7 +101,7 @@ public class FakeChessServicePort implements ChessServicePort {
         Room room = rooms.values().stream()
                 .filter(r -> r.code().equalsIgnoreCase(code))
                 .findFirst()
-                .orElseThrow(() -> new BackendApiException(404, "ROOM_NOT_FOUND", "Código inexistente: " + code));
+                .orElseThrow(() -> new BackendApiException(404, "ROOM_NOT_FOUND", "Non-existent code: " + code));
         return joinRoom(room.id(), player, spectator);
     }
 
@@ -186,7 +186,7 @@ public class FakeChessServicePort implements ChessServicePort {
         room.game().clearDrawOffer();
         if (accept) {
             room.game().setStatus(GameStatus.DRAW);
-            room.game().setResultReason("Tablas por acuerdo mutuo");
+            room.game().setResultReason("Draw by mutual agreement");
         }
         return toView(room);
     }
@@ -200,7 +200,7 @@ public class FakeChessServicePort implements ChessServicePort {
 
     private Room requireRoom(String id) {
         Room r = rooms.get(id);
-        if (r == null) throw new BackendApiException(404, "ROOM_NOT_FOUND", "Sala no encontrada");
+        if (r == null) throw new BackendApiException(404, "ROOM_NOT_FOUND", "Room not found");
         return r;
     }
 

@@ -18,7 +18,7 @@ public class PieceMovementRule implements Rule {
         Board board = position.board();
         Piece piece = board.pieceAt(move.from()).orElse(null);
         if (piece == null) {
-            return ValidationResult.invalid("No hay pieza en la casilla de origen");
+            return ValidationResult.invalid("There is no piece on the origin square");
         }
 
         int df = move.to().fileIndex() - move.from().fileIndex();
@@ -32,27 +32,27 @@ public class PieceMovementRule implements Rule {
         if (piece.isKnight()) {
             return ((adf == 1 && adr == 2) || (adf == 2 && adr == 1))
                     ? ValidationResult.ok()
-                    : ValidationResult.invalid("Movimiento ilegal de caballo");
+                    : ValidationResult.invalid("Illegal knight move");
         }
         if (piece.isBishop()) {
             return (adf == adr && adf > 0)
                     ? ValidationResult.ok()
-                    : ValidationResult.invalid("Movimiento ilegal de alfil");
+                    : ValidationResult.invalid("Illegal bishop move");
         }
         if (piece.isRook()) {
             return ((adf == 0 || adr == 0) && (adf + adr > 0))
                     ? ValidationResult.ok()
-                    : ValidationResult.invalid("Movimiento ilegal de torre");
+                    : ValidationResult.invalid("Illegal rook move");
         }
         if (piece.isQueen()) {
             return (adf == adr || adf == 0 || adr == 0)
                     ? ValidationResult.ok()
-                    : ValidationResult.invalid("Movimiento ilegal de dama");
+                    : ValidationResult.invalid("Illegal queen move");
         }
         if (piece.isKing()) {
             return checkKing(position, piece, move, df, dr);
         }
-        return ValidationResult.invalid("Pieza desconocida");
+        return ValidationResult.invalid("Unknown piece");
     }
 
     private ValidationResult checkPawn(Position position, Piece pawn, Move move, int df, int dr) {
@@ -63,10 +63,10 @@ public class PieceMovementRule implements Rule {
         // Validate promotion piece if provided
         if (move.promotion() != null) {
             if (!move.to().isLastRank()) {
-                return ValidationResult.invalid("Solo se puede coronar al alcanzar la última fila");
+                return ValidationResult.invalid("Promotion is only allowed when reaching the last rank");
             }
             if (move.promotion().color() != pawn.color() || move.promotion().isKing() || move.promotion().isPawn()) {
-                return ValidationResult.invalid("Pieza de coronación inválida: " + move.promotion());
+                return ValidationResult.invalid("Invalid promotion piece: " + move.promotion());
             }
         }
 
@@ -92,7 +92,7 @@ public class PieceMovementRule implements Rule {
                 return ValidationResult.ok();
             }
         }
-        return ValidationResult.invalid("Movimiento ilegal de peón");
+        return ValidationResult.invalid("Illegal pawn move");
     }
 
     private ValidationResult checkKing(Position position, Piece king, Move move, int df, int dr) {
@@ -109,26 +109,26 @@ public class PieceMovementRule implements Rule {
                     : (kingSide ? CastlingRight.BLACK_KING_SIDE : CastlingRight.BLACK_QUEEN_SIDE);
 
             if (!position.state().canCastle(needed)) {
-                return ValidationResult.invalid("Derecho de enroque no disponible");
+                return ValidationResult.invalid("Castling right is not available");
             }
             int rank = move.from().rankIndex();
             Square rookSquare = Square.of(kingSide ? 7 : 0, rank);
             Piece expectedRook = king.isWhite() ? Piece.WhiteRook : Piece.BlackRook;
             if (position.board().pieceAt(rookSquare).orElse(null) != expectedRook) {
-                return ValidationResult.invalid("No hay torre disponible para el enroque");
+                return ValidationResult.invalid("No rook available for castling");
             }
             if (!position.board().isPathClear(move.from(), rookSquare)) {
-                return ValidationResult.invalid("El camino del enroque está bloqueado");
+                return ValidationResult.invalid("The castling path is blocked");
             }
             Color enemy = king.color().opposite();
             Square transit = Square.of(kingSide ? 5 : 3, rank);
             if (CheckDetector.isSquareAttacked(position.board(), move.from(), enemy)
                     || CheckDetector.isSquareAttacked(position.board(), transit, enemy)
                     || CheckDetector.isSquareAttacked(position.board(), move.to(), enemy)) {
-                return ValidationResult.invalid("No se puede enrocar estando en jaque o atravesando casillas atacadas");
+                return ValidationResult.invalid("Cannot castle while in check or through attacked squares");
             }
             return ValidationResult.ok();
         }
-        return ValidationResult.invalid("Movimiento ilegal de rey");
+        return ValidationResult.invalid("Illegal king move");
     }
 }

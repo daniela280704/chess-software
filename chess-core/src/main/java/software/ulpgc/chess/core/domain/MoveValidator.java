@@ -17,8 +17,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Valida movimientos de ajedrez aplicando una cadena composable de {@link Rule}
- * (Principios SRP, OCP y Composición sobre Herencia).
+ * Validates chess moves by applying a composable chain of {@link Rule}s
+ * (SRP, OCP, and Composition over Inheritance).
  */
 public class MoveValidator {
 
@@ -29,8 +29,8 @@ public class MoveValidator {
     }
 
     /**
-     * Static Factory Method (Patrón Creacional) que construye el validador estándar
-     * con todas las reglas del ajedrez implementadas.
+     * Static Factory Method (Creational Pattern) that builds the standard validator
+     * with all implemented chess rules.
      */
     public static MoveValidator standard() {
         return new MoveValidator(List.of(

@@ -50,7 +50,7 @@ class MoveValidatorTest {
 
         for (Move move : scholarsMate) {
             ValidationResult res = validator.validate(pos, move);
-            assertTrue(res.valid(), "Movimiento debería ser legal: " + move + " -> " + res.reason());
+            assertTrue(res.valid(), "Move should be legal: " + move + " -> " + res.reason());
             pos = pos.apply(move);
         }
 
@@ -66,7 +66,7 @@ class MoveValidatorTest {
         // Black is in check from Qh5. Playing a7-a6 does not resolve check!
         ValidationResult res = validator.validate(pos, Move.of("a7", "a6"));
         assertFalse(res.valid());
-        assertTrue(res.reason().toLowerCase().contains("jaque"));
+        assertTrue(res.reason().toLowerCase().contains("check"));
 
         // Blocking with g7-g6 is legal
         assertTrue(validator.validate(pos, Move.of("g7", "g6")).valid());
@@ -83,7 +83,7 @@ class MoveValidatorTest {
         pos = pos.apply(Move.of("g8", "f6"));
 
         ValidationResult castle = validator.validate(pos, Move.of("e1", "g1"));
-        assertTrue(castle.valid(), "Enroque corto debería ser válido: " + castle.reason());
+        assertTrue(castle.valid(), "Kingside castling should be valid: " + castle.reason());
 
         Position afterCastle = pos.apply(Move.of("e1", "g1"));
         assertTrue(afterCastle.board().pieceAt(Square.of("g1")).isPresent());

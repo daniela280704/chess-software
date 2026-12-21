@@ -11,15 +11,15 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 /**
- * Representa una partida de ajedrez como una secuencia inmutable de movimientos
- * a partir de la posición inicial, incluyendo control de tiempo (reloj),
- * ofertas de tablas y motivo de finalización.
- * Implementa {@link Iterable} (Patrón Iterator) para recorrer todas las posiciones
- * reconstruidas paso a paso sin exponer la representación interna.
+ * Represents a chess game as an immutable sequence of moves
+ * from the initial position, including time control (clock),
+ * draw offers, and termination reason.
+ * Implements {@link Iterable} (Iterator Pattern) to traverse every reconstructed
+ * position step by step without exposing the internal representation.
  */
 public class Game implements Iterable<Position> {
 
-    public static final long DEFAULT_INITIAL_TIME_SECONDS = 600; // 10 minutos
+    public static final long DEFAULT_INITIAL_TIME_SECONDS = 600; // 10 minutes
     public static final long DEFAULT_INCREMENT_SECONDS = 0;
 
     private final List<Move> moves;
@@ -163,9 +163,9 @@ public class Game implements Iterable<Position> {
     }
 
     /**
-     * Descuenta el tiempo consumido por el jugador que mueve y aplica el incremento.
+     * Deducts the time elapsed by the moving player and applies the increment.
      *
-     * @return {@code true} si el jugador ha agotado su tiempo (caída de bandera).
+     * @return {@code true} if the player has run out of time (flag fall).
      */
     public boolean consumeTurnTime(Color mover, Instant now) {
         if (!hasClock()) {
@@ -205,7 +205,7 @@ public class Game implements Iterable<Position> {
         }
         this.status = GameStatus.TIMEOUT;
         this.winner = winnerUsername;
-        this.resultReason = "Victoria por tiempo (caída de bandera)";
+        this.resultReason = "Win on time (flag fall)";
         this.drawOfferedBy = null;
         this.lastTurnStartedAt = now != null ? now : Instant.now();
     }
@@ -236,8 +236,8 @@ public class Game implements Iterable<Position> {
     }
 
     /**
-     * Clase interna de objeto (no static) que implementa el Patrón Iterator
-     * accediendo directamente a la lista privada de movimientos de la partida.
+     * Non-static inner class implementing the Iterator Pattern
+     * by directly accessing the game's private move list.
      */
     private class PositionIterator implements Iterator<Position> {
         private int index = 0;
@@ -251,7 +251,7 @@ public class Game implements Iterable<Position> {
         @Override
         public Position next() {
             if (!hasNext()) {
-                throw new NoSuchElementException("No hay más posiciones en la partida");
+                throw new NoSuchElementException("No more positions in the game");
             }
             Position result = current;
             if (index < moves.size()) {

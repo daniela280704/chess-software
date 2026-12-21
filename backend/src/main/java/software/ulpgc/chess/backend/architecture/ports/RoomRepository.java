@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Puerto de salida para la persistencia de salas, partidas, usuarios, movimientos y chat.
- * Aplica DIP: los casos de uso dependen únicamente de esta abstracción.
+ * Output port for persisting rooms, games, users, moves, and chat messages.
+ * Applies DIP: use cases depend solely on this abstraction.
  */
 public interface RoomRepository {
     void save(Room room);

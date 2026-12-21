@@ -39,7 +39,7 @@ jobs:
       - name: Publish test summary
         if: always()
         run: |
-          echo "### Resumen de pruebas Maven (JDK 17)" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Maven Test Summary (JDK 17)" >> "$GITHUB_STEP_SUMMARY"
           for report in chess-core/target/surefire-reports/*.txt backend/target/surefire-reports/*.txt frontend/target/surefire-reports/*.txt; do
             if [ -f "$report" ]; then
               echo "- \`$(basename "$report")\`: $(grep -E 'Tests run:' "$report" | tail -n 1)" >> "$GITHUB_STEP_SUMMARY"
@@ -71,33 +71,33 @@ jobs:
             local pattern="$2"
             local path="$3"
             if git grep -n -E "$pattern" -- "$path"; then
-              echo "::error::Violación de frontera hexagonal en $label ($path)"
+              echo "::error::Hexagonal boundary violation in $label ($path)"
               exit 1
             fi
             echo "OK: $label"
           }
 
-          check_forbidden "chess-core (dominio puro)" \
+          check_forbidden "chess-core (pure domain)" \
             '^import (io\.javalin|com\.google|java\.sql|javax\.swing|java\.awt|java\.net\.http|software\.ulpgc\.chess\.(backend|frontend))' \
             'chess-core/src/main/java/'
 
-          check_forbidden "backend.architecture (sin frameworks ni infraestructura)" \
+          check_forbidden "backend.architecture (no frameworks or infrastructure)" \
             '^import (io\.javalin|com\.google|java\.sql|javax\.swing|java\.awt|software\.ulpgc\.chess\.backend\.infrastructure|software\.ulpgc\.chess\.frontend)' \
             'backend/src/main/java/software/ulpgc/chess/backend/architecture/'
 
-          check_forbidden "backend (sin dependencias de UI)" \
+          check_forbidden "backend (no UI dependencies)" \
             '^import (javax\.swing|java\.awt|software\.ulpgc\.chess\.frontend)' \
             'backend/src/main/java/'
 
-          check_forbidden "frontend.architecture (sin red, Swing ni infraestructura)" \
+          check_forbidden "frontend.architecture (no network, Swing, or infrastructure)" \
             '^import (java\.net\.http|com\.google|java\.sql|javax\.swing|java\.awt|software\.ulpgc\.chess\.frontend\.infrastructure|software\.ulpgc\.chess\.backend)' \
             'frontend/src/main/java/software/ulpgc/chess/frontend/architecture/'
 
-          check_forbidden "frontend UI (sin acceso directo a red ni BD)" \
+          check_forbidden "frontend UI (no direct network or DB access)" \
             '^import (java\.net\.http|com\.google|java\.sql|software\.ulpgc\.chess\.frontend\.infrastructure\.adapters\.network|software\.ulpgc\.chess\.backend)' \
             'frontend/src/main/java/software/ulpgc/chess/frontend/infrastructure/adapters/ui/'
 
-          check_forbidden "frontend (sin acceso directo a BD ni backend)" \
+          check_forbidden "frontend (no direct DB or backend access)" \
             '^import (java\.sql|org\.sqlite|software\.ulpgc\.chess\.backend)' \
             'frontend/src/main/java/'
 
@@ -106,8 +106,8 @@ jobs:
           set -euo pipefail
           BAD_FILES=$(git ls-files | grep -E '(^|/)(\.idea|target|out|build|bin|data)/|\.(class|jar|war|zip|exe|db|sqlite|iml)$' || true)
           if [ -n "$BAD_FILES" ]; then
-            echo "::error::Se detectaron ficheros binarios, compilados o BD rastreados en Git:"
+            echo "::error::Tracked binary, compiled, or database files detected in Git:"
             echo "$BAD_FILES"
             exit 1
           fi
-          echo "OK: Repositorio limpio de binarios y bases de datos"
+          echo "OK: Repository is clean of binaries and database files"
