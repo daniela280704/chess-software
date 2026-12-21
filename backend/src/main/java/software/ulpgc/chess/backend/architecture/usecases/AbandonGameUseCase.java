@@ -10,8 +10,8 @@ import software.ulpgc.chess.core.model.board.Color;
 import java.util.Optional;
 
 /**
- * Declara la victoria automática por abandono cuando un jugador activo permanece
- * desconectado más allá del periodo de gracia configurado.
+ * Declares an automatic victory by abandonment when an active player remains
+ * disconnected beyond the configured grace period.
  */
 public class AbandonGameUseCase {
 
@@ -37,7 +37,7 @@ public class AbandonGameUseCase {
         }
         Optional<Color> disconnectedColor = room.colorOf(disconnectedUsername.trim());
         if (disconnectedColor.isEmpty()) {
-            // Un espectador desconectado nunca provoca abandono de la partida
+            // A disconnected spectator never triggers game abandonment
             return Optional.empty();
         }
 
@@ -48,7 +48,7 @@ public class AbandonGameUseCase {
         room.game().clearDrawOffer();
         room.game().setStatus(GameStatus.ABANDONED);
         room.game().setWinner(winner);
-        room.game().setResultReason("Victoria por abandono (desconexión prolongada de " + disconnectedUsername.trim() + ")");
+        room.game().setResultReason("Victory by abandonment (prolonged disconnection by " + disconnectedUsername.trim() + ")");
         room.touch();
 
         repository.save(room);

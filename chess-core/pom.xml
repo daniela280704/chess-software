@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>chess-core</artifactId>
-    <name>Chess Core - Dominio y Reglas</name>
+    <name>Chess Core - Domain and Rules</name>
 
     <dependencies>
         <dependency>

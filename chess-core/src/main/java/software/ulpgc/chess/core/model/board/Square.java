@@ -5,13 +5,13 @@ import java.util.Objects;
 public record Square(File file, Rank rank) {
 
     public Square {
-        Objects.requireNonNull(file, "La columna no puede ser nula");
-        Objects.requireNonNull(rank, "La fila no puede ser nula");
+        Objects.requireNonNull(file, "File cannot be null");
+        Objects.requireNonNull(rank, "Rank cannot be null");
     }
 
     public static Square of(String value) {
         if (value == null || value.length() != 2) {
-            throw new IllegalArgumentException("Casilla inválida: " + value);
+            throw new IllegalArgumentException("Invalid square: " + value);
         }
         return new Square(File.of(value.charAt(0)), Rank.of(value.charAt(1)));
     }
@@ -22,7 +22,7 @@ public record Square(File file, Rank rank) {
 
     public static Square of(int fileIndex, int rankIndex) {
         if (fileIndex < 0 || fileIndex > 7 || rankIndex < 0 || rankIndex > 7) {
-            throw new IllegalArgumentException("Índices de casilla fuera de rango: " + fileIndex + "," + rankIndex);
+            throw new IllegalArgumentException("Square indices out of range: " + fileIndex + "," + rankIndex);
         }
         return new Square(File.values()[fileIndex], Rank.values()[rankIndex]);
     }

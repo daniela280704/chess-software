@@ -1,8 +1,8 @@
 package software.ulpgc.chess.backend.architecture;
 
 /**
- * Contrato genérico de operación (Patrón Adapter para desacoplar la entrada/salida HTTP
- * de los casos de uso, siguiendo el modelo de arquitectura de la asignatura).
+ * Generic operation contract (Adapter pattern to decouple HTTP input/output
+ * from use cases, following the course architecture model).
  */
 public interface Operation {
 

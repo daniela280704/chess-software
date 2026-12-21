@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Puerto de almacenamiento de documentos serializados (evolución de GameStore).
+ * Storage port for serialized documents (evolution of GameStore).
  */
 public interface GameStore {
     Optional<String> load(String id);

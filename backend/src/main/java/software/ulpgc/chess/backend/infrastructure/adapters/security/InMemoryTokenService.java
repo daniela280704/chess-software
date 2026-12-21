@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Adaptador de tokens de sesión aleatorios en memoria (Bearer tokens de 256 bits).
+ * In-memory random session token adapter (256-bit Bearer tokens).
  */
 public class InMemoryTokenService implements TokenService {
 

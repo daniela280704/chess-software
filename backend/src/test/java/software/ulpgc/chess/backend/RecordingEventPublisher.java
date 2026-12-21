@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Doble de prueba (Spy) que sustituye al adaptador WebSocket para verificar
- * eventos publicados por los casos de uso de forma determinista.
+ * Test double (Spy) that replaces the WebSocket adapter to deterministically verify
+ * events published by use cases.
  */
 public class RecordingEventPublisher implements RoomEventPublisher {
 

@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>backend</artifactId>
-    <name>Chess Backend - Arquitectura Hexagonal</name>
+    <name>Chess Backend - Hexagonal Architecture</name>
 
     <dependencies>
         <dependency>

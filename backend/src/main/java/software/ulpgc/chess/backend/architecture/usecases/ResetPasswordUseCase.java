@@ -10,8 +10,8 @@ import software.ulpgc.chess.backend.architecture.ports.UserRepository;
 import java.util.Locale;
 
 /**
- * Permite restablecer la contraseña de una cuenta registrada verificando
- * su palabra clave de recuperación (almacenada como hash PBKDF2 + salt).
+ * Allows resetting the password of a registered account by verifying
+ * its recovery keyword (stored as a PBKDF2 hash + salt).
  */
 public class ResetPasswordUseCase {
 
@@ -27,26 +27,26 @@ public class ResetPasswordUseCase {
 
     public RegisterUserUseCase.AuthSession execute(String rawUsername, String rawRecoveryWord, String newPassword) {
         if (rawUsername == null || rawUsername.isBlank()) {
-            throw new ValidationException("Debes indicar tu nombre de usuario");
+            throw new ValidationException("Username is required");
         }
         if (rawRecoveryWord == null || rawRecoveryWord.isBlank()) {
-            throw new ValidationException("Debes introducir tu palabra de recuperación");
+            throw new ValidationException("Recovery word is required");
         }
         if (newPassword == null || newPassword.length() < 4) {
-            throw new ValidationException("La nueva contraseña debe tener al menos 4 caracteres");
+            throw new ValidationException("New password must be at least 4 characters long");
         }
 
         String username = rawUsername.trim();
         UserAccount account = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UnauthorizedException("Usuario o palabra de recuperación incorrectos"));
+                .orElseThrow(() -> new UnauthorizedException("Invalid username or recovery word"));
 
         if (!account.hasRecoveryConfigured()) {
-            throw new ValidationException("Esta cuenta no tiene configurada una palabra de recuperación");
+            throw new ValidationException("This account does not have a recovery word configured");
         }
 
         String normalizedRecovery = rawRecoveryWord.trim().toLowerCase(Locale.ROOT);
         if (!passwordHasher.verify(normalizedRecovery, account.recoverySalt(), account.recoveryHash())) {
-            throw new UnauthorizedException("Usuario o palabra de recuperación incorrectos");
+            throw new UnauthorizedException("Invalid username or recovery word");
         }
 
         String newSalt = passwordHasher.generateSalt();

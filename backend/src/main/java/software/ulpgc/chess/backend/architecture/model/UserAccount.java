@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Modelo de cuenta de usuario registrada (solo almacena hashes PBKDF2 y salts,
- * nunca contraseñas ni palabras de recuperación en claro).
+ * Registered user account model (stores only PBKDF2 hashes and salts,
+ * never plaintext passwords or recovery words).
  */
 public record UserAccount(
         String username,
@@ -20,9 +20,9 @@ public record UserAccount(
     }
 
     public UserAccount {
-        Objects.requireNonNull(username, "El nombre de usuario no puede ser nulo");
-        Objects.requireNonNull(passwordHash, "El hash de contraseña no puede ser nulo");
-        Objects.requireNonNull(salt, "El salt no puede ser nulo");
+        Objects.requireNonNull(username, "Username cannot be null");
+        Objects.requireNonNull(passwordHash, "Password hash cannot be null");
+        Objects.requireNonNull(salt, "Salt cannot be null");
         createdAt = createdAt == null ? Instant.now() : createdAt;
     }
 

@@ -9,7 +9,7 @@ import software.ulpgc.chess.core.model.GameStatus;
 import software.ulpgc.chess.core.model.Room;
 
 /**
- * Gestiona ofertas, aceptaciones y rechazos de tablas por acuerdo mutuo.
+ * Handles draw offers, acceptances, and declines by mutual agreement.
  */
 public class DrawOfferUseCase {
 
@@ -23,24 +23,24 @@ public class DrawOfferUseCase {
 
     public Room offer(String roomId, String username) {
         if (username == null || username.isBlank()) {
-            throw new ValidationException("Debe indicarse el jugador que ofrece tablas");
+            throw new ValidationException("The player offering a draw must be specified");
         }
         Room room = repository.findById(roomId)
                 .orElseThrow(() -> new RoomNotFoundException(roomId));
 
         if (!room.game().status().isActive()) {
-            throw new InvalidMoveException("Solo se pueden ofrecer tablas en una partida en curso");
+            throw new InvalidMoveException("Draws can only be offered in an active game");
         }
         String actor = username.trim();
         if (room.colorOf(actor).isEmpty()) {
-            throw new InvalidMoveException("Solo los jugadores activos pueden ofrecer tablas");
+            throw new InvalidMoveException("Only active players can offer a draw");
         }
 
         String existingOffer = room.game().drawOfferedBy();
         if (existingOffer != null && existingOffer.equalsIgnoreCase(actor)) {
             return room;
         }
-        // Si el rival ya había ofrecido tablas, ofrecer también equivale a aceptar
+        // If the opponent already offered a draw, offering a draw counts as accepting it
         if (existingOffer != null && !existingOffer.equalsIgnoreCase(actor)) {
             return respond(roomId, actor, true);
         }
@@ -54,32 +54,32 @@ public class DrawOfferUseCase {
 
     public Room respond(String roomId, String username, boolean accept) {
         if (username == null || username.isBlank()) {
-            throw new ValidationException("Debe indicarse el jugador que responde a la oferta de tablas");
+            throw new ValidationException("The player responding to the draw offer must be specified");
         }
         Room room = repository.findById(roomId)
                 .orElseThrow(() -> new RoomNotFoundException(roomId));
 
         if (!room.game().status().isActive()) {
-            throw new InvalidMoveException("La partida ya ha finalizado");
+            throw new InvalidMoveException("The game has already ended");
         }
         String actor = username.trim();
         if (room.colorOf(actor).isEmpty()) {
-            throw new InvalidMoveException("Solo los jugadores activos pueden responder a una oferta de tablas");
+            throw new InvalidMoveException("Only active players can respond to a draw offer");
         }
 
         String offeredBy = room.game().drawOfferedBy();
         if (offeredBy == null) {
-            throw new InvalidMoveException("No hay ninguna oferta de tablas pendiente");
+            throw new InvalidMoveException("There is no pending draw offer");
         }
         if (offeredBy.equalsIgnoreCase(actor)) {
-            throw new InvalidMoveException("No puedes responder a tu propia oferta de tablas");
+            throw new InvalidMoveException("You cannot respond to your own draw offer");
         }
 
         room.game().clearDrawOffer();
         if (accept) {
             room.game().setStatus(GameStatus.DRAW);
             room.game().setWinner(null);
-            room.game().setResultReason("Tablas por acuerdo mutuo");
+            room.game().setResultReason("Draw by mutual agreement");
             room.touch();
             repository.save(room);
             publisher.publish("DRAW_ACCEPTED", room);

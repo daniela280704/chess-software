@@ -20,10 +20,10 @@ public class JoinRoomUseCase {
 
     public Room execute(String roomIdOrCode, String username, boolean asSpectator) {
         if (roomIdOrCode == null || roomIdOrCode.isBlank()) {
-            throw new ValidationException("Debe indicarse el identificador o código de la sala");
+            throw new ValidationException("Room id or code is required");
         }
         if (username == null || username.isBlank()) {
-            throw new ValidationException("El nombre de usuario es obligatorio para unirse a una sala");
+            throw new ValidationException("Username is required to join a room");
         }
 
         String key = roomIdOrCode.trim();
@@ -33,7 +33,7 @@ public class JoinRoomUseCase {
 
         Player joining = Player.of(username);
 
-        // Reconexión idempotente de un jugador ya asignado
+        // Idempotent reconnection for an already assigned player
         if (room.colorOf(joining.username()).isPresent()) {
             return room;
         }

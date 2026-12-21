@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Adaptador de persistencia en fichero JSON para cuentas de usuario (modo --storage=file).
+ * JSON file persistence adapter for user accounts (--storage=file mode).
  */
 public class FileUserRepository implements UserRepository {
 
@@ -45,7 +45,7 @@ public class FileUserRepository implements UserRepository {
                 Files.createDirectories(usersFile.getParent());
             }
         } catch (IOException e) {
-            throw new IllegalStateException("No se pudo crear el directorio para usuarios", e);
+            throw new IllegalStateException("Failed to create directory for users", e);
         }
     }
 
@@ -102,7 +102,7 @@ public class FileUserRepository implements UserRepository {
                 }
             }
         } catch (IOException e) {
-            throw new RuntimeException("Error leyendo fichero de usuarios", e);
+            throw new RuntimeException("Error reading users file", e);
         }
         return map;
     }
@@ -111,7 +111,7 @@ public class FileUserRepository implements UserRepository {
         try {
             Files.writeString(usersFile, gson.toJson(new ArrayList<>(map.values())), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new RuntimeException("Error guardando fichero de usuarios", e);
+            throw new RuntimeException("Error saving users file", e);
         }
     }
 }

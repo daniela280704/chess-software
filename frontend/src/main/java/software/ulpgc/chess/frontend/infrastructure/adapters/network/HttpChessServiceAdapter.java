@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Adaptador de salida HTTP que implementa {@link ChessServicePort} utilizando
- * el cliente estándar de Java 17 y Gson, con soporte de tokens Bearer.
+ * Outbound HTTP adapter implementing {@link ChessServicePort} using
+ * the standard Java 17 HttpClient and Gson, with Bearer token support.
  */
 public class HttpChessServiceAdapter implements ChessServicePort {
 
@@ -190,7 +190,7 @@ public class HttpChessServiceAdapter implements ChessServicePort {
             throw e;
         } catch (Exception e) {
             throw new BackendApiException(0, "CONNECTION_ERROR",
-                    "No se pudo conectar con el backend en " + baseUrl + " (" + e.getMessage() + ")");
+                    "Could not connect to backend at " + baseUrl + " (" + e.getMessage() + ")");
         }
     }
 
@@ -201,7 +201,7 @@ public class HttpChessServiceAdapter implements ChessServicePort {
             String message = obj != null && obj.has("message") ? obj.get("message").getAsString() : body;
             return new BackendApiException(status, code, message);
         } catch (Exception ignored) {
-            return new BackendApiException(status, "HTTP_" + status, "Error HTTP " + status + ": " + body);
+            return new BackendApiException(status, "HTTP_" + status, "HTTP error " + status + ": " + body);
         }
     }
 }

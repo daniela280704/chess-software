@@ -19,15 +19,15 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Verifica los casos de uso de interacción del frontend sustituyendo los adaptadores
- * de red (HTTP y WebSocket) por dobles de prueba sin modificar {@link ChessClientController}.
+ * Verifies frontend interaction use cases by replacing network adapters
+ * (HTTP and WebSocket) with test doubles without modifying {@link ChessClientController}.
  */
 class ChessClientControllerTest {
 
     private static final RealtimeEventsPort NO_OP_REALTIME = new RealtimeEventsPort() {
         @Override
         public void subscribeToRoom(String roomId, String username, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus) {
-            onConnectionStatus.accept("Mock realtime conectado");
+            onConnectionStatus.accept("Mock realtime connected");
         }
 
         @Override
@@ -51,30 +51,30 @@ class ChessClientControllerTest {
             @Override public void onStatusMessage(String message, boolean isError) { statusMessages.add(message); }
         });
 
-        // Clara crea sala y Daniel se une con el código
-        whiteClient.createRoom("Sala Test Frontend");
+        // Clara creates a room and Daniel joins by code
+        whiteClient.createRoom("Frontend Test Room");
         String code = whiteClient.activeRoom().code();
         blackClient.joinRoomByCode(code, false);
 
-        // Clara selecciona e2 -> se resaltan e3 y e4 -> mueve a e4
+        // Clara selects e2 -> e3 and e4 are highlighted -> moves to e4
         whiteClient.refreshActiveRoom();
         whiteClient.selectSquare(Square.of("e2"));
         assertTrue(whiteClient.highlightedTargets().contains(Square.of("e4")));
         whiteClient.selectSquare(Square.of("e4"));
         assertEquals(1, whiteClient.activeRoom().moves().size());
 
-        // Daniel responde d7-d5 y Clara captura e4xd5
+        // Daniel replies d7-d5 and Clara captures e4xd5
         blackClient.refreshActiveRoom();
         blackClient.makeMove("d7", "d5", null);
         whiteClient.refreshActiveRoom();
         whiteClient.makeMove("e4", "d5", null);
 
-        // Movimiento ilegal produce mensaje de error controlado sin excepción no capturada
+        // Illegal move produces a controlled error message with no uncaught exception
         blackClient.refreshActiveRoom();
         blackClient.makeMove("a7", "a4", null);
         assertEquals(3, blackClient.activeRoom().moves().size());
 
-        // Abrir Replay y navegar paso a paso
+        // Open Replay and step through moves
         whiteClient.openHistoryReplay(null);
         assertTrue(whiteClient.isReplayMode());
         assertEquals(3, whiteClient.replayIndex());
@@ -102,7 +102,7 @@ class ChessClientControllerTest {
             @Override
             public void subscribeToRoom(String roomId, String username, Consumer<RoomEventView> onEvent, Consumer<String> onConnectionStatus) {
                 capturedEventSink.set(onEvent);
-                onConnectionStatus.accept("Conectado como " + username);
+                onConnectionStatus.accept("Connected as " + username);
             }
 
             @Override
@@ -127,25 +127,25 @@ class ChessClientControllerTest {
             }
         });
 
-        whiteClient.createRoom("Sala Presencia");
+        whiteClient.createRoom("Presence Room");
         blackClient.joinRoomByCode(whiteClient.activeRoom().code(), false);
         whiteClient.refreshActiveRoom();
 
         assertNotNull(capturedEventSink.get());
 
-        // Simular desconexión del rival Marcos
+        // Simulate opponent Marcos disconnecting
         capturedEventSink.get().accept(new RoomEventView(
-                "PLAYER_DISCONNECTED", null, "Marcos", "El usuario Marcos se ha desconectado de la sala"
+                "PLAYER_DISCONNECTED", null, "Marcos", "User Marcos disconnected from the room"
         ));
-        assertTrue(errorAlerts.stream().anyMatch(m -> m.contains("rival") && m.contains("Marcos") && m.contains("desconectado")));
+        assertTrue(errorAlerts.stream().anyMatch(m -> m.contains("Opponent") && m.contains("Marcos") && m.contains("disconnected")));
 
-        // Simular reconexión del rival Marcos
+        // Simulate opponent Marcos reconnecting
         capturedEventSink.get().accept(new RoomEventView(
-                "PLAYER_RECONNECTED", null, "Marcos", "El usuario Marcos se ha reconectado a la sala"
+                "PLAYER_RECONNECTED", null, "Marcos", "User Marcos reconnected to the room"
         ));
-        assertTrue(infoMessages.stream().anyMatch(m -> m.contains("rival") && m.contains("Marcos") && m.contains("reconectado")));
+        assertTrue(infoMessages.stream().anyMatch(m -> m.contains("Opponent") && m.contains("Marcos") && m.contains("reconnected")));
 
-        // Cierre del cliente cancela la suscripción WebSocket
+        // Shutting down the client cancels the WebSocket subscription
         whiteClient.shutdown();
         assertTrue(unsubscribed.get());
     }
@@ -153,10 +153,10 @@ class ChessClientControllerTest {
     @Test
     void supportsAuthDrawOffersAndUnderpromotionChooser() {
         FakeChessServicePort fakeBackend = new FakeChessServicePort();
-        ChessClientController whiteClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Invitado");
-        ChessClientController blackClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Rival");
+        ChessClientController whiteClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Guest");
+        ChessClientController blackClient = new ChessClientController(fakeBackend, NO_OP_REALTIME, "Opponent");
 
-        // 1. Registro con palabra de recuperación, token Bearer, logout, recuperación y login
+        // 1. Registration with recovery word, Bearer token, logout, password recovery, and login
         assertTrue(whiteClient.register("ElenaPro", "pass1234", "GranCanaria"));
         assertTrue(whiteClient.isAuthenticated());
         assertEquals("ElenaPro", whiteClient.username());
@@ -165,25 +165,25 @@ class ChessClientControllerTest {
         whiteClient.logout();
         assertFalse(whiteClient.isAuthenticated());
         assertNull(fakeBackend.currentAuthToken());
-        assertFalse(whiteClient.resetPassword("ElenaPro", "Erronea", "nuevaPass"));
-        assertTrue(whiteClient.resetPassword("ElenaPro", "grancanaria", "nuevaPass"));
+        assertFalse(whiteClient.resetPassword("ElenaPro", "WrongWord", "newPass"));
+        assertTrue(whiteClient.resetPassword("ElenaPro", "grancanaria", "newPass"));
         assertTrue(whiteClient.isAuthenticated());
         whiteClient.logout();
-        assertTrue(whiteClient.login("ElenaPro", "nuevaPass"));
+        assertTrue(whiteClient.login("ElenaPro", "newPass"));
         assertTrue(whiteClient.isAuthenticated());
 
-        // 2. Subcoronación a Caballo (N) mediante el puerto PromotionChooser
+        // 2. Underpromotion to Knight (N) through the PromotionChooser port
         AtomicBoolean chooserCalled = new AtomicBoolean(false);
         whiteClient.setPromotionChooser(color -> {
             chooserCalled.set(true);
             return "N";
         });
 
-        whiteClient.createRoom("Subcoronación", 300L, 2L);
+        whiteClient.createRoom("Underpromotion", 300L, 2L);
         String code = whiteClient.activeRoom().code();
         blackClient.joinRoomByCode(code, false);
 
-        // Secuencia legal para llevar el peón blanco de a2 hasta b8 (capturando torre negra en b8 o a8)
+        // Legal sequence to advance the white pawn from a2 to b7 (ready to capture black rook on a8)
         String[][] prep = {
                 {"a2", "a4"}, {"b7", "b5"},
                 {"a4", "b5"}, {"g8", "f6"},
@@ -200,14 +200,14 @@ class ChessClientControllerTest {
             }
         }
 
-        // Elena selecciona b7 -> a8 (captura torre y corona a Caballo vía PromotionChooser)
+        // Elena selects b7 -> a8 (captures rook and promotes to Knight via PromotionChooser)
         whiteClient.refreshActiveRoom();
         whiteClient.selectSquare(Square.of("b7"));
         whiteClient.selectSquare(Square.of("a8"));
         assertTrue(chooserCalled.get());
         assertEquals(Piece.WhiteKnight, whiteClient.displayedBoard().pieceAt(Square.of("a8")).orElseThrow());
 
-        // 3. Oferta y aceptación de tablas
+        // 3. Draw offer and acceptance
         whiteClient.offerDraw();
         assertEquals("ElenaPro", whiteClient.activeRoom().drawOfferedBy());
         blackClient.refreshActiveRoom();

@@ -9,7 +9,7 @@ import java.awt.*;
 import java.util.List;
 
 /**
- * Panel moderno de chat en tiempo real con tarjeta elevada y campo redondeado con placeholder.
+ * Modern real-time chat panel with an elevated card and a rounded placeholder input field.
  */
 public class ChatPanel extends UiTheme.RoundedPanel {
 
@@ -22,7 +22,7 @@ public class ChatPanel extends UiTheme.RoundedPanel {
         setMinimumSize(new Dimension(200, 120));
         setBorder(new EmptyBorder(12, 14, 12, 14));
 
-        JLabel title = new JLabel("CHAT DE SALA");
+        JLabel title = new JLabel("ROOM CHAT");
         title.setForeground(UiTheme.TEXT_SECONDARY);
         title.setFont(UiTheme.font(Font.BOLD, 11));
         add(title, BorderLayout.NORTH);
@@ -42,9 +42,9 @@ public class ChatPanel extends UiTheme.RoundedPanel {
 
         JPanel inputRow = new JPanel(new BorderLayout(8, 0));
         inputRow.setOpaque(false);
-        inputField = UiTheme.createTextField("", "Escribe un mensaje...");
+        inputField = UiTheme.createTextField("", "Write a message...");
 
-        UiTheme.ModernButton sendBtn = UiTheme.createButton("Enviar", UiTheme.ACCENT_BRAND);
+        UiTheme.ModernButton sendBtn = UiTheme.createButton("Send", UiTheme.ACCENT_BRAND);
 
         Runnable sendAction = () -> {
             String msg = inputField.getText();

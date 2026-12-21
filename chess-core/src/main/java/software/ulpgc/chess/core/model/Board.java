@@ -70,7 +70,7 @@ public record Board(Map<Square, Piece> pieces) {
 
     public Board next(Square from, Square to) {
         Piece moving = pieceAt(from)
-                .orElseThrow(() -> new IllegalArgumentException("No hay pieza en " + from));
+                .orElseThrow(() -> new IllegalArgumentException("There is no piece on " + from));
         return next(from, to, moving);
     }
 

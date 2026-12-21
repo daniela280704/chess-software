@@ -9,8 +9,8 @@
     <version>2.5.1</version>
     <packaging>pom</packaging>
 
-    <name>Chess Software - Sistema de Salas de Ajedrez</name>
-    <description>Sistema de salas para jugar al ajedrez con arquitectura de sistemas y arquitectura hexagonal en backend y frontend (IS2 - ULPGC)</description>
+    <name>Chess Software - Chess Rooms System</name>
+    <description>Room-based chess playing system with systems architecture and hexagonal architecture in backend and frontend (IS2 - ULPGC)</description>
 
     <modules>
         <module>chess-core</module>

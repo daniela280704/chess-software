@@ -5,7 +5,7 @@ import software.ulpgc.chess.frontend.architecture.model.FrontendModels.RoomEvent
 import java.util.function.Consumer;
 
 /**
- * Puerto de salida para recibir eventos en tiempo real desde el backend (WebSocket).
+ * Outbound port for receiving real-time events from the backend (WebSocket).
  */
 public interface RealtimeEventsPort {
 

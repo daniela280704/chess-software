@@ -29,18 +29,18 @@ public class CreateRoomUseCase {
 
     public Room execute(String roomName, String creatorUsername, Long initialTimeSeconds, Long incrementSeconds) {
         if (creatorUsername == null || creatorUsername.isBlank()) {
-            throw new ValidationException("El nombre del usuario creador es obligatorio");
+            throw new ValidationException("Creator username is required");
         }
         long initialTime = initialTimeSeconds != null ? initialTimeSeconds : Game.DEFAULT_INITIAL_TIME_SECONDS;
         long increment = incrementSeconds != null ? incrementSeconds : Game.DEFAULT_INCREMENT_SECONDS;
         if (initialTime < 0 || initialTime > 86400) {
-            throw new ValidationException("El tiempo inicial debe estar entre 0 (sin reloj) y 86400 segundos");
+            throw new ValidationException("Initial time must be between 0 (no clock) and 86400 seconds");
         }
         if (increment < 0 || increment > 600) {
-            throw new ValidationException("El incremento por jugada debe estar entre 0 y 600 segundos");
+            throw new ValidationException("Increment per move must be between 0 and 600 seconds");
         }
         String cleanName = (roomName == null || roomName.isBlank())
-                ? "Sala de " + creatorUsername.trim()
+                ? creatorUsername.trim() + "'s Room"
                 : roomName.trim();
 
         String id = UUID.randomUUID().toString();

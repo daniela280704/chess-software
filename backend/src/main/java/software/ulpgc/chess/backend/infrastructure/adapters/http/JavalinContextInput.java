@@ -4,8 +4,8 @@ import io.javalin.http.Context;
 import software.ulpgc.chess.backend.architecture.Operation;
 
 /**
- * Patrón Adapter (fiel al diseño visto en clase): traduce el {@link Context}
- * de Javalin a la abstracción independiente {@link Operation.Input}.
+ * Adapter pattern (faithful to the design covered in class): translates Javalin's
+ * {@link Context} into the framework-independent {@link Operation.Input} abstraction.
  */
 public class JavalinContextInput implements Operation.Input {
 

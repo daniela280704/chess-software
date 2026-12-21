@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Adaptador de persistencia basado en ficheros JSON combinando {@link GameStore} y {@link RoomSerializer}.
+ * JSON file-based persistence adapter combining {@link GameStore} and {@link RoomSerializer}.
  */
 public class FileRoomRepository implements RoomRepository {
 

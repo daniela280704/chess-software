@@ -10,8 +10,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Comprueba caídas de bandera (tiempo agotado) en partidas activas con reloj
- * y finaliza automáticamente la partida asignando la victoria al rival.
+ * Checks for flag falls (time expiration) in active games with a clock
+ * and automatically ends the game awarding victory to the opponent.
  */
 public class CheckGameClockUseCase {
 

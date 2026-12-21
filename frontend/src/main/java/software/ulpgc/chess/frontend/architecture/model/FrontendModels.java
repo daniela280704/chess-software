@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Modelos de vista del frontend desacoplados del protocolo de transporte y de Swing.
+ * Frontend view models decoupled from transport protocols and Swing.
  */
 public final class FrontendModels {
 

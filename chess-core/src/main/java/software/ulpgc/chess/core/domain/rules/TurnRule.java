@@ -14,10 +14,10 @@ public class TurnRule implements Rule {
     public ValidationResult check(Position position, Move move) {
         Optional<Piece> piece = position.board().pieceAt(move.from());
         if (piece.isEmpty()) {
-            return ValidationResult.invalid("No hay ninguna pieza en la casilla " + move.from());
+            return ValidationResult.invalid("There is no piece on square " + move.from());
         }
         if (piece.get().color() != position.sideToMove()) {
-            return ValidationResult.invalid("No es el turno de las piezas " + piece.get().color());
+            return ValidationResult.invalid("It is not " + piece.get().color() + "'s turn");
         }
         return ValidationResult.ok();
     }

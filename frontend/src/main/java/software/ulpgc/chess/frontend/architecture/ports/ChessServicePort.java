@@ -5,9 +5,9 @@ import software.ulpgc.chess.frontend.architecture.model.FrontendModels.*;
 import java.util.List;
 
 /**
- * Puerto de servicio del frontend para comunicarse con el backend.
- * Permite sustituir el adaptador HTTP real por un doble de prueba (mock/fake)
- * sin modificar los casos de uso ni la UI.
+ * Frontend service port for communicating with the backend.
+ * Allows replacing the real HTTP adapter with a test double (mock/fake)
+ * without modifying use cases or the UI.
  */
 public interface ChessServicePort {
 
