@@ -14,11 +14,11 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 
 /**
- * Panel lateral de Partida estilo Chess.com:
- * - Cabecera con nombre de sala, código copiable y estado de partida.
- * - Tabla de notación en 2 columnas (# | Blancas | Negras) navegable con un clic.
- * - Controles de Replay integrados (|< < > >| + Volver a directo).
- * - Acciones de partida (Ofrecer/Aceptar tablas, Rendirse y Sincronizar).
+ * Chess.com-style side panel for the active Game view:
+ * - Header with room name, copyable code, and game status badge.
+ * - Clickable 2-column move notation table (# | White | Black).
+ * - Built-in Replay controls (|< < > >| + Back to live).
+ * - Game actions (Offer/Accept Draw, Resign, and Sync).
  */
 public class HistoryReplayPanel extends UiTheme.RoundedPanel {
 
@@ -56,7 +56,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         setMinimumSize(new Dimension(260, 220));
         setBorder(new EmptyBorder(14, 14, 14, 14));
 
-        // ---- Cabecera: Sala + Código copiable + Insignia de estado ----
+        // ---- Header: Room + Copyable code + Status badge ----
         JPanel topHeader = new JPanel();
         topHeader.setLayout(new BoxLayout(topHeader, BoxLayout.Y_AXIS));
         topHeader.setOpaque(false);
@@ -65,7 +65,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         titleRow.setOpaque(false);
         titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        roomNameLabel = new JLabel("Sin sala activa");
+        roomNameLabel = new JLabel("No active room");
         roomNameLabel.setFont(UiTheme.font(Font.BOLD, 14));
         roomNameLabel.setForeground(UiTheme.TEXT_PRIMARY);
 
@@ -79,11 +79,11 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         codeRow.setOpaque(false);
         codeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        roomCodeLabel = new JLabel("Crea o únete a una sala desde Jugar");
+        roomCodeLabel = new JLabel("Create or join a room from Play");
         roomCodeLabel.setFont(UiTheme.font(Font.PLAIN, 12));
         roomCodeLabel.setForeground(UiTheme.TEXT_SECONDARY);
 
-        copyCodeBtn = UiTheme.createSoftButton("Copiar código", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        copyCodeBtn = UiTheme.createSoftButton("Copy code", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         copyCodeBtn.setBorder(new EmptyBorder(4, 10, 4, 10));
         copyCodeBtn.setFont(UiTheme.font(Font.BOLD, 11));
         copyCodeBtn.setVisible(false);
@@ -121,8 +121,8 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         topHeader.add(resultBanner);
         add(topHeader, BorderLayout.NORTH);
 
-        // ---- Tabla de movimientos en 2 columnas estilo Chess.com (# | Blancas | Negras) ----
-        String[] cols = {"#", "Blancas", "Negras"};
+        // ---- 2-column Chess.com-style move table (# | White | Black) ----
+        String[] cols = {"#", "White", "Black"};
         movesModel = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
@@ -168,7 +168,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         scroll.getViewport().setBackground(UiTheme.BG_SUBCARD);
         add(scroll, BorderLayout.CENTER);
 
-        // ---- Bloque inferior: Replay integrado + Acciones de partida ----
+        // ---- Bottom stack: Built-in Replay + Game actions ----
         JPanel bottomStack = new JPanel();
         bottomStack.setLayout(new BoxLayout(bottomStack, BoxLayout.Y_AXIS));
         bottomStack.setOpaque(false);
@@ -177,11 +177,11 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         replayHeaderRow.setOpaque(false);
         replayHeaderRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        replayStateLabel = new JLabel("Sin jugadas");
+        replayStateLabel = new JLabel("No moves");
         replayStateLabel.setFont(UiTheme.font(Font.BOLD, 11));
         replayStateLabel.setForeground(UiTheme.TEXT_SECONDARY);
 
-        btnBackLive = UiTheme.createButton("Volver a directo", UiTheme.ACCENT_BRAND);
+        btnBackLive = UiTheme.createButton("Back to live", UiTheme.ACCENT_BRAND);
         btnBackLive.setBorder(new EmptyBorder(4, 10, 4, 10));
         btnBackLive.setFont(UiTheme.font(Font.BOLD, 11));
         btnBackLive.setVisible(false);
@@ -214,22 +214,22 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         navButtons.add(btnNext);
         navButtons.add(btnLast);
 
-        // Separador fino antes de las acciones de partida
+        // Thin separator before game action buttons
         JSeparator sep = new JSeparator();
         sep.setForeground(UiTheme.BORDER_SUBTLE);
         sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 2));
 
-        // Acciones de partida (Tablas / Rendirse / Sincronizar)
+        // Game actions (Draw / Resign / Sync)
         JPanel drawResponseRow = new JPanel(new GridLayout(1, 2, 6, 0));
         drawResponseRow.setOpaque(false);
         drawResponseRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         drawResponseRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 
-        acceptDrawBtn = UiTheme.createButton("Aceptar tablas", UiTheme.ACCENT_EMERALD);
+        acceptDrawBtn = UiTheme.createButton("Accept Draw", UiTheme.ACCENT_EMERALD);
         acceptDrawBtn.setVisible(false);
         acceptDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(true)));
 
-        declineDrawBtn = UiTheme.createSoftButton("Rechazar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        declineDrawBtn = UiTheme.createSoftButton("Decline", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
         declineDrawBtn.setVisible(false);
         declineDrawBtn.addActionListener(e -> controller.dispatch(() -> controller.respondDraw(false)));
 
@@ -241,19 +241,19 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         gameActions.setAlignmentX(Component.LEFT_ALIGNMENT);
         gameActions.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
-        offerDrawBtn = UiTheme.createSoftButton("Tablas", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        offerDrawBtn = UiTheme.createSoftButton("Draw", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         offerDrawBtn.setBorder(new EmptyBorder(6, 4, 6, 4));
         offerDrawBtn.setFont(UiTheme.font(Font.BOLD, 11));
         offerDrawBtn.setEnabled(false);
         offerDrawBtn.addActionListener(e -> controller.dispatch(controller::offerDraw));
 
-        resignBtn = UiTheme.createSoftButton("Rendirse", new Color(252, 236, 238), UiTheme.ACCENT_ROSE);
+        resignBtn = UiTheme.createSoftButton("Resign", new Color(252, 236, 238), UiTheme.ACCENT_ROSE);
         resignBtn.setBorder(new EmptyBorder(6, 4, 6, 4));
         resignBtn.setFont(UiTheme.font(Font.BOLD, 11));
         resignBtn.setEnabled(false);
         resignBtn.addActionListener(e -> controller.dispatch(controller::resign));
 
-        syncBtn = UiTheme.createSoftButton("Sincronizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
+        syncBtn = UiTheme.createSoftButton("Sync", UiTheme.BG_SUBCARD, UiTheme.TEXT_SECONDARY);
         syncBtn.setBorder(new EmptyBorder(6, 4, 6, 4));
         syncBtn.setFont(UiTheme.font(Font.BOLD, 11));
         syncBtn.setEnabled(false);
@@ -282,13 +282,13 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             this.currentRoomCode = null;
             this.totalPlies = 0;
             this.highlightedPly = -1;
-            roomNameLabel.setText("Sin sala activa");
-            roomCodeLabel.setText("Crea o únete a una sala desde Jugar");
+            roomNameLabel.setText("No active room");
+            roomCodeLabel.setText("Create or join a room from Play");
             copyCodeBtn.setVisible(false);
             statusBadge.setVisible(false);
             resultBanner.setVisible(false);
             movesModel.setRowCount(0);
-            replayStateLabel.setText("Sin jugadas");
+            replayStateLabel.setText("No moves");
             btnBackLive.setVisible(false);
             offerDrawBtn.setEnabled(false);
             resignBtn.setEnabled(false);
@@ -301,7 +301,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
 
         this.currentRoomCode = room.code();
         roomNameLabel.setText(room.name());
-        roomCodeLabel.setText("Código: " + room.code());
+        roomCodeLabel.setText("Code: " + room.code());
         copyCodeBtn.setVisible(true);
         updateStatusBadge(room, false);
         updateResultBanner(room);
@@ -313,8 +313,8 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         scrollToLatestMove();
 
         replayStateLabel.setText(totalPlies == 0
-                ? "En directo • Sin jugadas aún"
-                : "En directo • " + totalPlies + " jugadas");
+                ? "Live • No moves yet"
+                : "Live • " + totalPlies + " moves");
         btnBackLive.setVisible(false);
 
         updateGameActionButtons(room);
@@ -329,10 +329,10 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         }
         this.currentRoomCode = history.roomCode();
         roomNameLabel.setText(history.roomName());
-        roomCodeLabel.setText("Código: " + history.roomCode());
+        roomCodeLabel.setText("Code: " + history.roomCode());
         copyCodeBtn.setVisible(true);
 
-        statusBadge.setText("MODO REPLAY");
+        statusBadge.setText("REPLAY MODE");
         statusBadge.setPillStyle(UiTheme.ACCENT_BRAND, Color.WHITE);
         statusBadge.setVisible(true);
 
@@ -352,7 +352,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             }
         }
 
-        replayStateLabel.setText("REPLAY • Jugada " + safe + " de " + totalPlies);
+        replayStateLabel.setText("REPLAY • Move " + safe + " of " + totalPlies);
         btnBackLive.setVisible(true);
 
         if (controller.activeRoom() != null) {
@@ -381,21 +381,21 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
 
     private void updateStatusBadge(RoomView room, boolean replay) {
         if (replay) {
-            statusBadge.setText("MODO REPLAY");
+            statusBadge.setText("REPLAY MODE");
             statusBadge.setPillStyle(UiTheme.ACCENT_BRAND, Color.WHITE);
             statusBadge.setVisible(true);
             return;
         }
         String text = switch (room.status()) {
-            case "WAITING" -> "Esperando";
-            case "CHECK" -> "JAQUE";
-            case "CHECKMATE" -> "JAQUE MATE";
-            case "STALEMATE" -> "AHOGADO";
-            case "DRAW" -> "TABLAS";
-            case "RESIGNED" -> "RENDICIÓN";
-            case "TIMEOUT" -> "TIEMPO";
-            case "ABANDONED" -> "ABANDONO";
-            default -> "White".equalsIgnoreCase(room.turn()) ? "Turno Blancas" : "Turno Negras";
+            case "WAITING" -> "Waiting";
+            case "CHECK" -> "CHECK";
+            case "CHECKMATE" -> "CHECKMATE";
+            case "STALEMATE" -> "STALEMATE";
+            case "DRAW" -> "DRAW";
+            case "RESIGNED" -> "RESIGNED";
+            case "TIMEOUT" -> "TIMEOUT";
+            case "ABANDONED" -> "ABANDONED";
+            default -> "White".equalsIgnoreCase(room.turn()) ? "White's Turn" : "Black's Turn";
         };
         Color bg = switch (room.status()) {
             case "CHECK", "CHECKMATE", "TIMEOUT", "ABANDONED" -> UiTheme.ACCENT_ROSE;
@@ -418,12 +418,12 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             boolean iWon = room.winner().equalsIgnoreCase(controller.username());
             resultTitleLabel.setIcon(UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 16));
             resultTitleLabel.setText(iWon
-                    ? "¡Has ganado! (" + room.winner() + ")"
-                    : "Victoria de " + room.winner());
+                    ? "You won! (" + room.winner() + ")"
+                    : "Victory for " + room.winner());
             resultDetailLabel.setText(reason);
         } else {
             resultTitleLabel.setIcon(null);
-            resultTitleLabel.setText("STALEMATE".equals(room.status()) ? "● Empate por ahogado" : "● Partida en tablas");
+            resultTitleLabel.setText("STALEMATE".equals(room.status()) ? "● Draw by stalemate" : "● Game drawn");
             resultDetailLabel.setText(reason);
         }
         resultBanner.setVisible(true);
@@ -446,12 +446,12 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
             return room.resultReason();
         }
         return switch (room.status()) {
-            case "CHECKMATE" -> "Por jaque mate";
-            case "RESIGNED" -> "Por rendición";
-            case "TIMEOUT" -> "Por tiempo agotado";
-            case "ABANDONED" -> "Por abandono del rival";
-            case "STALEMATE" -> "Rey ahogado — sin jugadas legales";
-            case "DRAW" -> "Tablas acordadas";
+            case "CHECKMATE" -> "By checkmate";
+            case "RESIGNED" -> "By resignation";
+            case "TIMEOUT" -> "By timeout";
+            case "ABANDONED" -> "By opponent abandonment";
+            case "STALEMATE" -> "Stalemate — no legal moves";
+            case "DRAW" -> "Draw agreed";
             default -> room.status();
         };
     }
@@ -466,7 +466,7 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         acceptDrawBtn.setVisible(pendingForMe);
         declineDrawBtn.setVisible(pendingForMe);
         offerDrawBtn.setEnabled(isActivePlayer && !offeredByMe && !pendingForMe);
-        offerDrawBtn.setText(offeredByMe ? "Ofrecidas" : "Tablas");
+        offerDrawBtn.setText(offeredByMe ? "Offered" : "Draw");
     }
 
     private void updateReplayButtons(boolean hasMoves, boolean inReplay) {
@@ -480,8 +480,8 @@ public class HistoryReplayPanel extends UiTheme.RoundedPanel {
         if (currentRoomCode == null || currentRoomCode.isBlank()) return;
         try {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(currentRoomCode), null);
-            copyCodeBtn.setText("¡Copiado!");
-            Timer reset = new Timer(1500, e -> copyCodeBtn.setText("Copiar código"));
+            copyCodeBtn.setText("Copied!");
+            Timer reset = new Timer(1500, e -> copyCodeBtn.setText("Copy code"));
             reset.setRepeats(false);
             reset.start();
         } catch (Exception ignored) {

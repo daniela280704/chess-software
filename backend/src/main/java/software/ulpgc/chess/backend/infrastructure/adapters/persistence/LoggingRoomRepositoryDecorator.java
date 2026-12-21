@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Patrón Decorator aplicado al puerto {@link RoomRepository}:
- * añade trazabilidad y auditoría de persistencia respetando SRP, OCP y composición
- * sin modificar el adaptador subyacente (SQLite o ficheros).
+ * Decorator pattern applied to the {@link RoomRepository} port:
+ * adds persistence traceability and auditing while respecting SRP, OCP, and composition
+ * without modifying the underlying adapter (SQLite or files).
  */
 public class LoggingRoomRepositoryDecorator implements RoomRepository {
 
@@ -24,7 +24,7 @@ public class LoggingRoomRepositoryDecorator implements RoomRepository {
 
     @Override
     public void save(Room room) {
-        log.info("[AUDIT] Guardando sala id={} code={} estado={} jugadas={}",
+        log.info("[AUDIT] Saving room id={} code={} status={} moves={}",
                 room.id(), room.code(), room.game().status(), room.game().moves().size());
         delegate.save(room);
     }

@@ -24,8 +24,8 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * Tablero 8x8 moderno y adaptable con esquinas redondeadas, sombra difusa,
- * paleta de madera cálida (Arce & Nogal) y piezas vectoriales nítidas.
+ * Modern, responsive 8x8 chessboard with rounded corners, soft drop shadow,
+ * warm wood palette (Maple & Walnut), and crisp vector chess pieces.
  */
 public class BoardPanel extends JPanel {
 
@@ -95,17 +95,17 @@ public class BoardPanel extends JPanel {
         int offsetX = (getWidth() - actualSize) / 2;
         int offsetY = (getHeight() - actualSize) / 2;
 
-        // Sombra suave multicapa estilo moderno
+        // Soft multi-layered modern drop shadow
         g2.setColor(new Color(43, 36, 29, 18));
         g2.fill(new RoundRectangle2D.Double(offsetX - 8, offsetY - 4, actualSize + 16, actualSize + 18, 22, 22));
         g2.setColor(new Color(43, 36, 29, 28));
         g2.fill(new RoundRectangle2D.Double(offsetX - 6, offsetY - 3, actualSize + 12, actualSize + 14, 18, 18));
 
-        // Marco fino moderno
+        // Slim modern frame
         g2.setColor(replayBanner ? UiTheme.BOARD_FRAME_REPLAY : UiTheme.BOARD_FRAME);
         g2.fill(new RoundRectangle2D.Double(offsetX - 5, offsetY - 5, actualSize + 10, actualSize + 10, 16, 16));
 
-        // Recorte redondeado para el tablero interior
+        // Rounded clip for the inner board
         Shape prevClip = g2.getClip();
         g2.setClip(new RoundRectangle2D.Double(offsetX, offsetY, actualSize, actualSize, 12, 12));
 
@@ -137,7 +137,7 @@ public class BoardPanel extends JPanel {
                 g2.setColor(tileColor);
                 g2.fillRect(sx, sy, tile, tile);
 
-                // Coordenadas sutiles
+                // Subtle coordinates
                 Color coordColor = isLight ? UiTheme.BOARD_DARK : UiTheme.BOARD_LIGHT;
                 g2.setColor(coordColor);
                 if (col == 0) {
@@ -149,7 +149,7 @@ public class BoardPanel extends JPanel {
                     g2.drawString(fileLabel, sx + tile - w - 4, sy + tile - 4);
                 }
 
-                // Indicadores de casillas legales
+                // Legal target square indicators
                 Optional<Piece> pieceOpt = board.pieceAt(square);
                 if (legalTargets.contains(square)) {
                     if (pieceOpt.isPresent()) {

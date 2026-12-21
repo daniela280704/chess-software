@@ -11,9 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reconstruye el histórico completo de la partida recorriendo {@code room.game()}
- * mediante el Patrón Iterator ({@link Iterable}) y calcula el balance material
- * en cada jugada para alimentar el modo Replay interactivo.
+ * Reconstructs the full game history by iterating over {@code room.game()}
+ * using the Iterator pattern ({@link Iterable}) and computes the material balance
+ * at each ply to power the interactive Replay mode.
  */
 public class GetGameHistoryUseCase {
 

@@ -20,8 +20,8 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Verifica que tanto el adaptador SQLite como el adaptador de ficheros JSON
- * conservan salas, jugadores, movimientos y chat tras reiniciar el repositorio.
+ * Verifies that both the SQLite adapter and the JSON file adapter
+ * preserve rooms, players, moves, and chat messages across repository restarts.
  */
 class PersistenceRestartTest {
 
@@ -33,15 +33,15 @@ class PersistenceRestartTest {
         Path dbFile = tempDir.resolve("chess-test.db");
         RecordingEventPublisher publisher = new RecordingEventPublisher();
 
-        // Primera instancia (antes de reiniciar)
+        // First instance (before restart)
         RoomRepository repo1 = new LoggingRoomRepositoryDecorator(new SqliteRoomRepository(dbFile));
-        Room created = new CreateRoomUseCase(repo1, publisher).execute("Sala Persistente SQLite", "Elena");
+        Room created = new CreateRoomUseCase(repo1, publisher).execute("Persistent SQLite Room", "Elena");
         new JoinRoomUseCase(repo1, publisher).execute(created.code(), "Marcos", false);
         new MakeMoveUseCase(repo1, publisher, MoveValidator.standard()).execute(created.id(), "Elena", "e2", "e4", null);
         new MakeMoveUseCase(repo1, publisher, MoveValidator.standard()).execute(created.id(), "Marcos", "e7", "e5", null);
-        new SendChatMessageUseCase(repo1, publisher).execute(created.id(), "Elena", "Hola desde SQLite");
+        new SendChatMessageUseCase(repo1, publisher).execute(created.id(), "Elena", "Hello from SQLite");
 
-        // Segunda instancia simulando reinicio del backend
+        // Second instance simulating backend restart
         RoomRepository repo2 = new SqliteRoomRepository(dbFile);
         Room reloaded = repo2.findById(created.id()).orElseThrow();
 
@@ -51,7 +51,7 @@ class PersistenceRestartTest {
         assertEquals(2, reloaded.game().moves().size());
         assertEquals("e2-e4", reloaded.game().moves().get(0).notation());
         assertEquals(1, reloaded.chatMessages().size());
-        assertEquals("Hola desde SQLite", reloaded.chatMessages().get(0).content());
+        assertEquals("Hello from SQLite", reloaded.chatMessages().get(0).content());
     }
 
     @Test
@@ -60,7 +60,7 @@ class PersistenceRestartTest {
         RecordingEventPublisher publisher = new RecordingEventPublisher();
 
         RoomRepository repo1 = new FileRoomRepository(new FileGameStore(roomsDir), new GsonRoomSerializer());
-        Room created = new CreateRoomUseCase(repo1, publisher).execute("Sala JSON", "Laura");
+        Room created = new CreateRoomUseCase(repo1, publisher).execute("JSON Room", "Laura");
         new JoinRoomUseCase(repo1, publisher).execute(created.code(), "Diego", false);
         new MakeMoveUseCase(repo1, publisher, MoveValidator.standard()).execute(created.id(), "Laura", "d2", "d4", null);
 

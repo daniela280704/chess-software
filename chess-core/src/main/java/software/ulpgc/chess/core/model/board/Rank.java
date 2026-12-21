@@ -19,6 +19,6 @@ public enum Rank {
         return Arrays.stream(Rank.values())
                 .filter(r -> r.symbol == value)
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Fila inválida: " + value));
+                .orElseThrow(() -> new IllegalArgumentException("Invalid rank: " + value));
     }
 }

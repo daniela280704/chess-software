@@ -6,8 +6,8 @@ import software.ulpgc.chess.frontend.architecture.model.FrontendModels.RoomView;
 import java.util.List;
 
 /**
- * Interfaz Observer (Patrón Observer + DIP) que desacopla el controlador de casos de uso
- * del adaptador visual (Swing u otra UI).
+ * Observer interface (Observer pattern + DIP) decoupling the use-case controller
+ * from the visual adapter (Swing or another UI).
  */
 public interface ClientObserver {
 

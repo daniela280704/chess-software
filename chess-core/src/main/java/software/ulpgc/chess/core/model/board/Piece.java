@@ -42,7 +42,7 @@ public enum Piece {
                 return piece;
             }
         }
-        throw new IllegalArgumentException("Símbolo de pieza inválido: " + symbol);
+        throw new IllegalArgumentException("Invalid piece symbol: " + symbol);
     }
 
     public static Piece of(Color color, char symbol) {

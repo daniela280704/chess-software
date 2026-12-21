@@ -15,8 +15,8 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 
 /**
- * Vista dedicada al Histórico de partidas registradas, separada de las salas activas
- * del Lobby, con filtros y apertura directa del Modo Replay.
+ * Dedicated Game History view, separated from active rooms in the Lobby,
+ * featuring quick filters and direct Replay Mode launch.
  */
 public class HistoryListPanel extends JPanel {
 
@@ -47,7 +47,7 @@ public class HistoryListPanel extends JPanel {
         card.setLayout(new BorderLayout(12, 12));
         card.setBorder(new EmptyBorder(16, 18, 16, 18));
 
-        // ---- Cabecera en 2 filas (evita cualquier solape al estrechar la ventana) ----
+        // ---- Two-row header (prevents any overlap when narrowing the window) ----
         JPanel topBar = new JPanel();
         topBar.setLayout(new BoxLayout(topBar, BoxLayout.Y_AXIS));
         topBar.setOpaque(false);
@@ -59,17 +59,17 @@ public class HistoryListPanel extends JPanel {
         JPanel titleBox = new JPanel();
         titleBox.setLayout(new BoxLayout(titleBox, BoxLayout.Y_AXIS));
         titleBox.setOpaque(false);
-        JLabel title = new JLabel("HISTÓRICO DE PARTIDAS");
+        JLabel title = new JLabel("GAME HISTORY");
         title.setFont(UiTheme.font(Font.BOLD, 14));
         title.setForeground(UiTheme.TEXT_PRIMARY);
-        JLabel subtitle = new JLabel("Haz doble clic o pulsa «Abrir Replay» para reproducir cualquier partida jugada");
+        JLabel subtitle = new JLabel("Double-click or press \"Open Replay\" to replay any recorded game");
         subtitle.setFont(UiTheme.font(Font.PLAIN, 12));
         subtitle.setForeground(UiTheme.TEXT_SECONDARY);
         titleBox.add(title);
         titleBox.add(Box.createVerticalStrut(2));
         titleBox.add(subtitle);
 
-        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Refresh", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         refreshBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
         refreshBtn.setFont(UiTheme.font(Font.BOLD, 11));
         refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
@@ -84,9 +84,9 @@ public class HistoryListPanel extends JPanel {
         controls.setOpaque(false);
         controls.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        filterAllBtn = createFilterPill("Todas", true);
-        filterFinishedBtn = createFilterPill("Finalizadas", false);
-        filterActiveBtn = createFilterPill("En curso", false);
+        filterAllBtn = createFilterPill("All", true);
+        filterFinishedBtn = createFilterPill("Finished", false);
+        filterActiveBtn = createFilterPill("In progress", false);
 
         filterAllBtn.addActionListener(e -> setFilter(Filter.ALL));
         filterFinishedBtn.addActionListener(e -> setFilter(Filter.FINISHED));
@@ -101,8 +101,8 @@ public class HistoryListPanel extends JPanel {
         topBar.add(controls);
         card.add(topBar, BorderLayout.NORTH);
 
-        // ---- Tabla de partidas ----
-        String[] cols = {"Código", "Sala", "Jugadores", "Reloj", "Resultado", "Jugadas", "Ganador"};
+        // ---- Games table ----
+        String[] cols = {"Code", "Room", "Players", "Clock", "Result", "Moves", "Winner"};
         tableModel = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
@@ -151,11 +151,11 @@ public class HistoryListPanel extends JPanel {
         });
         card.add(tableScroll, BorderLayout.CENTER);
 
-        // ---- Barra inferior ----
+        // ---- Bottom bar ----
         JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
         bottomBar.setOpaque(false);
 
-        UiTheme.ModernButton openReplayBtn = UiTheme.createButton("Abrir Replay", UiTheme.ACCENT_BRAND);
+        UiTheme.ModernButton openReplayBtn = UiTheme.createButton("Open Replay", UiTheme.ACCENT_BRAND);
         openReplayBtn.addActionListener(e -> openSelectedReplay());
         bottomBar.add(openReplayBtn);
         card.add(bottomBar, BorderLayout.SOUTH);
@@ -202,8 +202,8 @@ public class HistoryListPanel extends JPanel {
 
         tableModel.setRowCount(0);
         for (RoomView room : filteredRooms) {
-            String players = room.whitePlayer() + " vs " + (room.blackPlayer() != null ? room.blackPlayer() : "Esperando...");
-            String clock = room.hasClock() ? (room.initialTimeSeconds() / 60) + "+" + room.incrementSeconds() : "Sin reloj";
+            String players = room.whitePlayer() + " vs " + (room.blackPlayer() != null ? room.blackPlayer() : "Waiting...");
+            String clock = room.hasClock() ? (room.initialTimeSeconds() / 60) + "+" + room.incrementSeconds() : "No clock";
             String outcome = formatOutcome(room);
             tableModel.addRow(new Object[]{
                     room.code(),
@@ -220,7 +220,7 @@ public class HistoryListPanel extends JPanel {
     private void openSelectedReplay() {
         int row = table.getSelectedRow();
         if (row < 0 || row >= filteredRooms.size()) {
-            controller.reportNotice("Selecciona una partida de la tabla primero.", true);
+            controller.reportNotice("Select a game from the table first.", true);
             return;
         }
         RoomView selected = filteredRooms.get(row);
@@ -232,15 +232,15 @@ public class HistoryListPanel extends JPanel {
             return room.resultReason();
         }
         return switch (room.status()) {
-            case "IN_PROGRESS" -> "● En curso";
-            case "WAITING" -> "○ Esperando";
-            case "CHECK" -> "● Jaque";
-            case "CHECKMATE" -> "● Jaque mate";
-            case "RESIGNED" -> "● Rendición";
-            case "STALEMATE" -> "● Ahogado";
-            case "DRAW" -> "● Tablas";
-            case "TIMEOUT" -> "● Tiempo agotado";
-            case "ABANDONED" -> "● Abandono";
+            case "IN_PROGRESS" -> "● In progress";
+            case "WAITING" -> "○ Waiting";
+            case "CHECK" -> "● Check";
+            case "CHECKMATE" -> "● Checkmate";
+            case "RESIGNED" -> "● Resigned";
+            case "STALEMATE" -> "● Stalemate";
+            case "DRAW" -> "● Draw";
+            case "TIMEOUT" -> "● Timeout";
+            case "ABANDONED" -> "● Abandoned";
             default -> room.status();
         };
     }
@@ -272,10 +272,10 @@ public class HistoryListPanel extends JPanel {
                 label.setForeground(UiTheme.ACCENT_CODE_TEXT);
             } else if (column == 4) {
                 label.setFont(UiTheme.font(Font.BOLD, 12));
-                String text = value != null ? value.toString() : "";
-                if (text.contains("En curso")) {
+                String text = value != null ? value.toString().toLowerCase() : "";
+                if (text.contains("in progress")) {
                     label.setForeground(UiTheme.ACCENT_EMERALD);
-                } else if (text.contains("mate") || text.contains("Tiempo") || text.contains("Abandono")) {
+                } else if (text.contains("checkmate") || text.contains("timeout") || text.contains("time") || text.contains("abandon")) {
                     label.setForeground(UiTheme.ACCENT_ROSE);
                 } else {
                     label.setForeground(UiTheme.TEXT_SECONDARY);

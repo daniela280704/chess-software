@@ -15,7 +15,7 @@ public class PathClearRule implements Rule {
             return ValidationResult.ok();
         }
         if (!position.board().isPathClear(move.from(), move.to())) {
-            return ValidationResult.invalid("La trayectoria entre " + move.from() + " y " + move.to() + " está bloqueada");
+            return ValidationResult.invalid("The path between " + move.from() + " and " + move.to() + " is blocked");
         }
         return ValidationResult.ok();
     }

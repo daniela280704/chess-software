@@ -1,8 +1,8 @@
 package software.ulpgc.chess.frontend.architecture.commands;
 
 /**
- * Patrón Command (Tema 11): encapsula acciones iniciadas por el usuario en la Vista
- * cumpliendo el Principio Abierto/Cerrado (OCP).
+ * Command pattern: encapsulates user-initiated actions from the View
+ * while adhering to the Open/Closed Principle (OCP).
  */
 @FunctionalInterface
 public interface UiCommand {

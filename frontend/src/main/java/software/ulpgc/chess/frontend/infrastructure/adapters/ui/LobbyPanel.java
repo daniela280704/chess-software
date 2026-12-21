@@ -15,9 +15,9 @@ import java.awt.event.MouseEvent;
 import java.util.List;
 
 /**
- * Panel de Lobby estilo Chess.com en 2 columnas asimétricas (paleta Marfil & Nogal):
- * - Izquierda: salas disponibles y en curso con filtros rápidos y doble clic.
- * - Derecha: tarjeta "Nueva partida" con rejilla visual de tiempos + "Unirse por código".
+ * Chess.com-style Lobby panel in 2 asymmetric columns (Ivory & Walnut palette):
+ * - Left: available and live rooms with quick filters and double-click to join.
+ * - Right: "New Game" card with visual time-control grid + "Join by Code" card.
  */
 public class LobbyPanel extends JPanel {
 
@@ -29,9 +29,9 @@ public class LobbyPanel extends JPanel {
             new TimeControlPreset("1+0 Bullet", 60, 0),
             new TimeControlPreset("3+2 Blitz", 180, 2),
             new TimeControlPreset("5+0 Blitz", 300, 0),
-            new TimeControlPreset("10+0 Rápida", 600, 0),
-            new TimeControlPreset("15+10 Clásica", 900, 10),
-            new TimeControlPreset("Sin reloj", 0, 0)
+            new TimeControlPreset("10+0 Rapid", 600, 0),
+            new TimeControlPreset("15+10 Classical", 900, 10),
+            new TimeControlPreset("No clock", 0, 0)
     };
 
     private final ChessClientController controller;
@@ -55,11 +55,11 @@ public class LobbyPanel extends JPanel {
     private static final int[] COL_WIDTHS = {84, 174, 70, 70, 64, 108, 72};
     private static final int MIN_TABLE_WIDTH = 576;
 
-    private int selectedPresetIndex = 3; // 10+0 Rápida por defecto
+    private int selectedPresetIndex = 3; // 10+0 Rapid by default
     private RoomFilter currentFilter = RoomFilter.ALL;
     private List<RoomView> allRooms = List.of();
     private List<RoomView> visibleRooms = List.of();
-    private int layoutMode = -1; // 0 = ancho (2 cols), 1 = compacto (tabla arriba + tarjetas lado a lado), 2 = estrecho (todo apilado)
+    private int layoutMode = -1; // 0 = wide (2 cols), 1 = compact (table on top + cards side by side), 2 = narrow (all stacked)
 
     public LobbyPanel(ChessClientController controller) {
         this.controller = controller;
@@ -68,7 +68,7 @@ public class LobbyPanel extends JPanel {
         setBorder(new EmptyBorder(16, 18, 16, 18));
 
         // ============================================================
-        // TARJETA PRINCIPAL: Salas activas con cabecera en 2 filas (nunca se solapa)
+        // MAIN CARD: Active rooms with 2-row header (never overlaps)
         // ============================================================
         tableCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         tableCard.setLayout(new BorderLayout(10, 10));
@@ -85,17 +85,17 @@ public class LobbyPanel extends JPanel {
         JPanel titleGroup = new JPanel();
         titleGroup.setLayout(new BoxLayout(titleGroup, BoxLayout.Y_AXIS));
         titleGroup.setOpaque(false);
-        JLabel tableTitle = new JLabel("SALAS DISPONIBLES");
+        JLabel tableTitle = new JLabel("AVAILABLE ROOMS");
         tableTitle.setFont(UiTheme.font(Font.BOLD, 14));
         tableTitle.setForeground(UiTheme.TEXT_PRIMARY);
-        JLabel tableSub = new JLabel("Haz doble clic en una sala para unirte o espectar");
+        JLabel tableSub = new JLabel("Double-click a room to join or spectate");
         tableSub.setFont(UiTheme.font(Font.PLAIN, 12));
         tableSub.setForeground(UiTheme.TEXT_SECONDARY);
         titleGroup.add(tableTitle);
         titleGroup.add(Box.createVerticalStrut(2));
         titleGroup.add(tableSub);
 
-        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Actualizar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton refreshBtn = UiTheme.createSoftButton("Refresh", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         refreshBtn.setBorder(new EmptyBorder(6, 12, 6, 12));
         refreshBtn.setFont(UiTheme.font(Font.BOLD, 11));
         refreshBtn.addActionListener(e -> controller.dispatch(controller::refreshRooms));
@@ -109,9 +109,9 @@ public class LobbyPanel extends JPanel {
         JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         filterBar.setOpaque(false);
         filterBar.setAlignmentX(Component.LEFT_ALIGNMENT);
-        filterAllBtn = createFilterPill("Todas", true);
-        filterWaitingBtn = createFilterPill("Esperando", false);
-        filterLiveBtn = createFilterPill("En curso", false);
+        filterAllBtn = createFilterPill("All", true);
+        filterWaitingBtn = createFilterPill("Waiting", false);
+        filterLiveBtn = createFilterPill("In progress", false);
 
         filterAllBtn.addActionListener(e -> setFilter(RoomFilter.ALL));
         filterWaitingBtn.addActionListener(e -> setFilter(RoomFilter.WAITING));
@@ -126,7 +126,7 @@ public class LobbyPanel extends JPanel {
         tableHeader.add(filterBar);
         tableCard.add(tableHeader, BorderLayout.NORTH);
 
-        String[] columns = {"Código", "Sala", "Blancas", "Negras", "Reloj", "Estado", "Jugadas"};
+        String[] columns = {"Code", "Room", "White", "Black", "Clock", "Status", "Moves"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int col) {
@@ -183,15 +183,15 @@ public class LobbyPanel extends JPanel {
         JPanel tableActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
         tableActions.setOpaque(false);
 
-        UiTheme.ModernButton replayBtn = UiTheme.createSoftButton("Ver Replay", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton replayBtn = UiTheme.createSoftButton("View Replay", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         replayBtn.addActionListener(e -> withSelectedRoom(room ->
                 controller.dispatch(() -> controller.openHistoryReplay(room.id()))));
 
-        UiTheme.ModernButton spectateBtn = UiTheme.createSoftButton("Espectar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton spectateBtn = UiTheme.createSoftButton("Spectate", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         spectateBtn.addActionListener(e -> withSelectedRoom(room ->
                 controller.dispatch(() -> controller.joinRoom(room.id(), true))));
 
-        UiTheme.ModernButton joinBtn = UiTheme.createButton("Entrar a jugar", UiTheme.ACCENT_BRAND);
+        UiTheme.ModernButton joinBtn = UiTheme.createButton("Join Game", UiTheme.ACCENT_BRAND);
         joinBtn.addActionListener(e -> withSelectedRoom(room ->
                 controller.dispatch(() -> controller.joinRoom(room.id(), false))));
 
@@ -201,30 +201,31 @@ public class LobbyPanel extends JPanel {
         tableCard.add(tableActions, BorderLayout.SOUTH);
 
         // ============================================================
-        // TARJETAS DE ACCIÓN: "Nueva partida" + "Unirse por código"
+        // ACTION CARDS: "New Game" + "Join by Code"
         // ============================================================
         rightColumn = new JPanel();
         rightColumn.setLayout(new BoxLayout(rightColumn, BoxLayout.Y_AXIS));
         rightColumn.setOpaque(false);
         rightColumn.setPreferredSize(new Dimension(304, 0));
 
-        // Tarjeta Nueva partida
+        // New Game card
         newGameCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         newGameCard.setLayout(new BoxLayout(newGameCard, BoxLayout.Y_AXIS));
         newGameCard.setBorder(new EmptyBorder(16, 18, 16, 18));
         newGameCard.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel newTitle = new JLabel("NUEVA PARTIDA");
+        JLabel newTitle = new JLabel("NEW GAME");
         newTitle.setFont(UiTheme.font(Font.BOLD, 12));
         newTitle.setForeground(UiTheme.TEXT_SECONDARY);
         newTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel clockHint = new JLabel("Control de tiempo");
+        JLabel clockHint = new JLabel("Time control ");
         clockHint.setFont(UiTheme.font(Font.PLAIN, 12));
         clockHint.setForeground(UiTheme.TEXT_MUTED);
         clockHint.setAlignmentX(Component.LEFT_ALIGNMENT);
+        clockHint.setBorder(new EmptyBorder(0, 0, 0, 8));
 
-        // Rejilla visual de controles de tiempo estilo Chess.com
+        // Chess.com-style visual time-control grid
         JPanel presetGrid = new JPanel(new GridLayout(3, 2, 8, 8));
         presetGrid.setOpaque(false);
         presetGrid.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -241,16 +242,16 @@ public class LobbyPanel extends JPanel {
         }
         selectPreset(selectedPresetIndex);
 
-        JLabel nameHint = new JLabel("Nombre de la sala (opcional)");
+        JLabel nameHint = new JLabel("Room name (optional)");
         nameHint.setFont(UiTheme.font(Font.PLAIN, 12));
         nameHint.setForeground(UiTheme.TEXT_MUTED);
         nameHint.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        roomNameField = UiTheme.createTextField("", "Ej. Partida IS2");
+        roomNameField = UiTheme.createTextField("", "e.g. IS2 Match");
         roomNameField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         roomNameField.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        UiTheme.ModernButton createBtn = UiTheme.createButton("+ Crear partida", UiTheme.ACCENT_BRAND);
+        UiTheme.ModernButton createBtn = UiTheme.createButton("+ Create Game", UiTheme.ACCENT_BRAND);
         createBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         createBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
         createBtn.addActionListener(e -> {
@@ -270,18 +271,18 @@ public class LobbyPanel extends JPanel {
         newGameCard.add(Box.createVerticalStrut(12));
         newGameCard.add(createBtn);
 
-        // Tarjeta Unirse por código
+        // Join by Code card
         joinCodeCard = new UiTheme.RoundedPanel(16, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE, true);
         joinCodeCard.setLayout(new BoxLayout(joinCodeCard, BoxLayout.Y_AXIS));
         joinCodeCard.setBorder(new EmptyBorder(16, 18, 16, 18));
         joinCodeCard.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel codeTitle = new JLabel("UNIRSE POR CÓDIGO");
+        JLabel codeTitle = new JLabel("JOIN BY CODE");
         codeTitle.setFont(UiTheme.font(Font.BOLD, 12));
         codeTitle.setForeground(UiTheme.TEXT_SECONDARY);
         codeTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        codeField = UiTheme.createTextField("", "Código de 6 caracteres (ej. FJ3ETY)");
+        codeField = UiTheme.createTextField("", "6-character code (e.g. FJ3ETY)");
         codeField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         codeField.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -290,11 +291,11 @@ public class LobbyPanel extends JPanel {
         codeButtons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         codeButtons.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        UiTheme.ModernButton joinCodeBtn = UiTheme.createButton("Jugar", UiTheme.ACCENT_BRAND);
+        UiTheme.ModernButton joinCodeBtn = UiTheme.createButton("Play", UiTheme.ACCENT_BRAND);
         joinCodeBtn.addActionListener(e ->
                 controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), false)));
 
-        UiTheme.ModernButton spectateCodeBtn = UiTheme.createSoftButton("Espectar", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton spectateCodeBtn = UiTheme.createSoftButton("Spectate", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         spectateCodeBtn.addActionListener(e ->
                 controller.dispatch(() -> controller.joinRoomByCode(codeField.getText(), true)));
 
@@ -361,7 +362,7 @@ public class LobbyPanel extends JPanel {
         compactCardsRow.removeAll();
 
         if (layoutMode == 0) {
-            // Modo escritorio ancho: 2 columnas (tabla izquierda + panel derecho)
+            // Wide desktop mode: 2 columns (table on left + action cards on right)
             tableCard.setPreferredSize(null);
             tableCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
             newGameCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
@@ -375,7 +376,7 @@ public class LobbyPanel extends JPanel {
             add(tableCard, BorderLayout.CENTER);
             add(rightColumn, BorderLayout.EAST);
         } else {
-            // Modo compacto / media pantalla: tabla a ancho completo arriba + tarjetas debajo
+            // Compact / half-screen mode: full-width table on top + action cards underneath
             tableCard.setAlignmentX(Component.LEFT_ALIGNMENT);
             tableCard.setPreferredSize(new Dimension(0, 310));
             tableCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 360));
@@ -434,12 +435,12 @@ public class LobbyPanel extends JPanel {
         for (RoomView room : this.visibleRooms) {
             String clockLabel = room.hasClock()
                     ? (room.initialTimeSeconds() / 60) + "+" + room.incrementSeconds()
-                    : "Sin reloj";
+                    : "No clock";
             tableModel.addRow(new Object[]{
                     room.code(),
                     room.name(),
                     room.whitePlayer(),
-                    room.blackPlayer() != null ? room.blackPlayer() : "Libre",
+                    room.blackPlayer() != null ? room.blackPlayer() : "Open",
                     clockLabel,
                     room.status(),
                     room.moves() != null ? room.moves().size() : 0
@@ -450,7 +451,7 @@ public class LobbyPanel extends JPanel {
     private void withSelectedRoom(java.util.function.Consumer<RoomView> action) {
         int row = roomsTable.getSelectedRow();
         if (row < 0 || row >= visibleRooms.size()) {
-            controller.reportNotice("Selecciona una sala de la tabla primero.", true);
+            controller.reportNotice("Select a room from the table first.", true);
             return;
         }
         action.accept(visibleRooms.get(row));
@@ -492,18 +493,18 @@ public class LobbyPanel extends JPanel {
                     default -> UiTheme.TEXT_SECONDARY;
                 });
                 label.setText(switch (st) {
-                    case "IN_PROGRESS" -> "● En curso";
-                    case "WAITING" -> "○ Esperando";
-                    case "CHECK" -> "● Jaque";
-                    case "CHECKMATE" -> "● Jaque mate";
-                    case "RESIGNED" -> "● Rendición";
-                    case "STALEMATE" -> "● Ahogado";
-                    case "DRAW" -> "● Tablas";
-                    case "TIMEOUT" -> "● Tiempo";
-                    case "ABANDONED" -> "● Abandono";
+                    case "IN_PROGRESS" -> "● In progress";
+                    case "WAITING" -> "○ Waiting";
+                    case "CHECK" -> "● Check";
+                    case "CHECKMATE" -> "● Checkmate";
+                    case "RESIGNED" -> "● Resigned";
+                    case "STALEMATE" -> "● Stalemate";
+                    case "DRAW" -> "● Draw";
+                    case "TIMEOUT" -> "● Timeout";
+                    case "ABANDONED" -> "● Abandoned";
                     default -> st;
                 });
-            } else if (column == 3 && "Libre".equals(value)) {
+            } else if (column == 3 && "Open".equals(value)) {
                 label.setForeground(UiTheme.TEXT_MUTED);
             } else {
                 label.setForeground(UiTheme.TEXT_PRIMARY);

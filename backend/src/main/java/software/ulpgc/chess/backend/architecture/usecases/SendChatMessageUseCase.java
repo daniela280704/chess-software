@@ -22,7 +22,7 @@ public class SendChatMessageUseCase {
 
     public Room execute(String roomId, String sender, String content) {
         if (sender == null || sender.isBlank() || content == null || content.isBlank()) {
-            throw new ValidationException("El remitente y el mensaje de chat son obligatorios");
+            throw new ValidationException("Sender and chat message are required");
         }
         Room room = repository.findById(roomId)
                 .orElseThrow(() -> new RoomNotFoundException(roomId));

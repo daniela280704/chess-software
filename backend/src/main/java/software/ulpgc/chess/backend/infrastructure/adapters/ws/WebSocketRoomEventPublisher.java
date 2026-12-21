@@ -19,10 +19,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
 /**
- * Adaptador de salida en tiempo real sobre WebSocket (Patrón Observer).
- * Indexa sesiones por sessionId, difunde actualizaciones de partida, notifica desconexiones
- * y reconexiones, y programa la victoria automática por abandono si un jugador no reconecta
- * dentro del periodo de gracia configurado.
+ * Real-time output adapter over WebSocket (Observer pattern).
+ * Indexes sessions by sessionId, broadcasts game updates, notifies disconnections
+ * and reconnections, and schedules automatic victory by abandonment if a player does not reconnect
+ * within the configured grace period.
  */
 public class WebSocketRoomEventPublisher implements RoomEventPublisher {
 
@@ -71,7 +71,7 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                 .computeIfAbsent(roomId, ignored -> new ConcurrentHashMap<>());
         sessions.put(ctx.sessionId(), new RoomSession(ctx, player));
 
-        log.info("[WS] Cliente {} (player={}) suscrito a sala {} (total={})",
+        log.info("[WS] Client {} (player={}) subscribed to room {} (total={})",
                 ctx.sessionId(), player != null ? player : "anon", roomId, sessions.size());
 
         if (player != null) {
@@ -83,9 +83,9 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                         "PLAYER_RECONNECTED",
                         null,
                         player,
-                        "El usuario " + player + " se ha reconectado a la sala"
+                        "User " + player + " reconnected to the room"
                 ));
-                log.info("[WS] Publicando PLAYER_RECONNECTED de '{}' en sala {}", player, roomId);
+                log.info("[WS] Publishing PLAYER_RECONNECTED for '{}' in room {}", player, roomId);
                 broadcastRoom(sessions, payload, ctx.sessionId());
             }
         }
@@ -102,7 +102,7 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
         }
 
         String player = removed.player();
-        log.info("[WS] Cliente {} (player={}) desconectado de sala {}",
+        log.info("[WS] Client {} (player={}) disconnected from room {}",
                 ctx.sessionId(), player != null ? player : "anon", roomId);
 
         if (player != null) {
@@ -118,9 +118,9 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                             "PLAYER_DISCONNECTED",
                             null,
                             player,
-                            "El usuario " + player + " se ha desconectado (abandono en " + disconnectTimeoutSeconds + "s si no reconecta)"
+                            "User " + player + " disconnected (forfeit in " + disconnectTimeoutSeconds + "s if they do not reconnect)"
                     ));
-                    log.info("[WS] Publicando PLAYER_DISCONNECTED de '{}' en sala {} para {} clientes",
+                    log.info("[WS] Publishing PLAYER_DISCONNECTED for '{}' in room {} to {} clients",
                             player, roomId, sessions.size());
                     broadcastRoom(sessions, payload, null);
                 }
@@ -147,7 +147,7 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                 try {
                     callback.accept(roomId, displayPlayer);
                 } catch (Exception e) {
-                    log.warn("[WS] Error ejecutando abandono automático en sala {}: {}", roomId, e.getMessage());
+                    log.warn("[WS] Error executing automatic abandonment in room {}: {}", roomId, e.getMessage());
                 }
             }
         }, disconnectTimeoutSeconds, TimeUnit.SECONDS);
@@ -178,7 +178,7 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
         String payload = gson.toJson(new ApiDtos.RoomEventDto(eventType, ApiDtos.RoomDto.from(room)));
         Map<String, RoomSession> targets = roomSubscribers.get(room.id());
         int count = targets == null ? 0 : targets.size();
-        log.info("[WS] Publicando {} en sala {} para {} clientes", eventType, room.code(), count);
+        log.info("[WS] Publishing {} in room {} to {} clients", eventType, room.code(), count);
         broadcastRoom(targets, payload, null);
         broadcastLobby(lobbySubscribers, payload);
     }
@@ -197,7 +197,7 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                     sessions.remove(entry.getKey());
                 }
             } catch (Exception e) {
-                log.warn("[WS] Error enviando evento a sesión {}: {}", entry.getKey(), e.getMessage());
+                log.warn("[WS] Error sending event to session {}: {}", entry.getKey(), e.getMessage());
                 sessions.remove(entry.getKey());
             }
         }
@@ -214,7 +214,7 @@ public class WebSocketRoomEventPublisher implements RoomEventPublisher {
                     contexts.remove(entry.getKey());
                 }
             } catch (Exception e) {
-                log.warn("[WS] Error enviando evento a sesión {}: {}", entry.getKey(), e.getMessage());
+                log.warn("[WS] Error sending event to session {}: {}", entry.getKey(), e.getMessage());
                 contexts.remove(entry.getKey());
             }
         }

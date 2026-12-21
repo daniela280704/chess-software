@@ -11,8 +11,8 @@ import java.util.Set;
 public record Position(Board board, State state) {
 
     public Position {
-        Objects.requireNonNull(board, "El tablero no puede ser nulo");
-        Objects.requireNonNull(state, "El estado no puede ser nulo");
+        Objects.requireNonNull(board, "Board cannot be null");
+        Objects.requireNonNull(state, "State cannot be null");
     }
 
     public static Position initial() {
@@ -25,7 +25,7 @@ public record Position(Board board, State state) {
 
     public Position apply(Move move) {
         Piece moving = board.pieceAt(move.from())
-                .orElseThrow(() -> new IllegalArgumentException("No hay ninguna pieza en " + move.from()));
+                .orElseThrow(() -> new IllegalArgumentException("There is no piece on " + move.from()));
 
         Board nextBoard = board;
         Square enPassantNext = null;
@@ -43,7 +43,7 @@ public record Position(Board board, State state) {
             Square rookFrom = Square.of(kingSide ? 7 : 0, rank);
             Square rookTo = Square.of(kingSide ? 5 : 3, rank);
             Piece rook = board.pieceAt(rookFrom)
-                    .orElseThrow(() -> new IllegalStateException("Torre no encontrada para enroque en " + rookFrom));
+                    .orElseThrow(() -> new IllegalStateException("Rook not found for castling on " + rookFrom));
             nextBoard = nextBoard.next(rookFrom, rookTo, rook);
         }
 

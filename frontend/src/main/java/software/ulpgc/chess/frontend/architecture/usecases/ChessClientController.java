@@ -21,10 +21,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Casos de uso de interacción del frontend (arquitectura hexagonal ligera).
- * Coordina autenticación, sesión del usuario, selección de casillas, subcoronación,
- * movimientos, tablas por acuerdo, modo replay y comunicación con el backend
- * a través de puertos inyectados.
+ * Frontend interaction use cases (lightweight hexagonal architecture).
+ * Coordinates authentication, user session, square selection, underpromotion,
+ * moves, draw agreements, replay mode, and backend communication
+ * through injected ports.
  */
 public class ChessClientController {
 
@@ -48,7 +48,7 @@ public class ChessClientController {
     public ChessClientController(ChessServicePort service, RealtimeEventsPort realtime, String initialUsername) {
         this.service = service;
         this.realtime = realtime;
-        this.username = (initialUsername == null || initialUsername.isBlank()) ? "Jugador1" : initialUsername.trim();
+        this.username = (initialUsername == null || initialUsername.isBlank()) ? "Player1" : initialUsername.trim();
     }
 
     public void addObserver(ClientObserver observer) {
@@ -94,7 +94,7 @@ public class ChessClientController {
             this.authenticated = true;
             service.setAuthToken(session.token());
             notifyAuthChanged();
-            notifyStatus("Cuenta registrada e iniciada sesión como " + session.username(), false);
+            notifyStatus("Account registered and signed in as " + session.username(), false);
             return true;
         } catch (Exception e) {
             notifyStatus(e.getMessage(), true);
@@ -109,7 +109,7 @@ public class ChessClientController {
             this.authenticated = true;
             service.setAuthToken(session.token());
             notifyAuthChanged();
-            notifyStatus("Sesión iniciada como " + session.username(), false);
+            notifyStatus("Signed in as " + session.username(), false);
             return true;
         } catch (Exception e) {
             notifyStatus(e.getMessage(), true);
@@ -124,7 +124,7 @@ public class ChessClientController {
             this.authenticated = true;
             service.setAuthToken(session.token());
             notifyAuthChanged();
-            notifyStatus("Contraseña restablecida e iniciada sesión como " + session.username(), false);
+            notifyStatus("Password reset and signed in as " + session.username(), false);
             return true;
         } catch (Exception e) {
             notifyStatus(e.getMessage(), true);
@@ -136,7 +136,7 @@ public class ChessClientController {
         this.authenticated = false;
         service.setAuthToken(null);
         notifyAuthChanged();
-        notifyStatus("Sesión cerrada (modo invitado: " + username + ")", false);
+        notifyStatus("Signed out (guest mode: " + username + ")", false);
     }
 
     public List<RoomView> rooms() {
@@ -195,9 +195,9 @@ public class ChessClientController {
         try {
             this.rooms = service.listRooms();
             notifyRoomsUpdated();
-            notifyStatus("Salas actualizadas (" + rooms.size() + ")", false);
+            notifyStatus("Rooms updated (" + rooms.size() + ")", false);
         } catch (Exception e) {
-            notifyStatus("Error al consultar salas: " + e.getMessage(), true);
+            notifyStatus("Error fetching rooms: " + e.getMessage(), true);
         }
     }
 
@@ -210,9 +210,9 @@ public class ChessClientController {
             RoomView created = service.createRoom(roomName, username, initialTimeSeconds, incrementSeconds);
             enterRoom(created);
             refreshRoomsSilent();
-            notifyStatus("Sala creada. Comparte el código: " + created.code(), false);
+            notifyStatus("Room created. Share the code: " + created.code(), false);
         } catch (Exception e) {
-            notifyStatus("No se pudo crear la sala: " + e.getMessage(), true);
+            notifyStatus("Could not create room: " + e.getMessage(), true);
         }
     }
 
@@ -222,10 +222,10 @@ public class ChessClientController {
             enterRoom(joined);
             refreshRoomsSilent();
             notifyStatus(spectator
-                    ? "Conectado como espectador a sala " + joined.code()
-                    : "Unido a la sala " + joined.code(), false);
+                    ? "Connected as spectator to room " + joined.code()
+                    : "Joined room " + joined.code(), false);
         } catch (Exception e) {
-            notifyStatus("No se pudo unir a la sala: " + e.getMessage(), true);
+            notifyStatus("Could not join room: " + e.getMessage(), true);
         }
     }
 
@@ -234,9 +234,9 @@ public class ChessClientController {
             RoomView joined = service.joinRoomByCode(code, username, spectator);
             enterRoom(joined);
             refreshRoomsSilent();
-            notifyStatus("Conectado por código a la sala " + joined.code(), false);
+            notifyStatus("Connected by code to room " + joined.code(), false);
         } catch (Exception e) {
-            notifyStatus("No se pudo unir con el código '" + code + "': " + e.getMessage(), true);
+            notifyStatus("Could not join with code '" + code + "': " + e.getMessage(), true);
         }
     }
 
@@ -248,7 +248,7 @@ public class ChessClientController {
             clearSelection();
             notifyActiveRoomUpdated();
         } catch (Exception e) {
-            notifyStatus("Error sincronizando sala: " + e.getMessage(), true);
+            notifyStatus("Error syncing room: " + e.getMessage(), true);
         }
     }
 
@@ -257,11 +257,11 @@ public class ChessClientController {
             return;
         }
         if (activeRoom.isSpectator(username)) {
-            notifyStatus("Estás en modo espectador: no puedes realizar movimientos.", true);
+            notifyStatus("You are in spectator mode: you cannot make moves.", true);
             return;
         }
 
-        // Si ya había una casilla seleccionada y pulsamos un destino diferente -> intentar mover
+        // If a square was already selected and we click a different destination -> attempt to move
         if (selectedSquare != null) {
             if (selectedSquare.equals(clicked)) {
                 clearSelection();
@@ -291,7 +291,7 @@ public class ChessClientController {
             return;
         }
 
-        // Selección inicial
+        // Initial selection
         Optional<Piece> piece = activeRoom.toBoard().pieceAt(clicked);
         if (piece.isEmpty()) {
             return;
@@ -309,11 +309,11 @@ public class ChessClientController {
             if ("DRAW".equals(updated.status()) && updated.resultReason() != null) {
                 notifyStatus(updated.resultReason(), false);
             } else {
-                notifyStatus("Movimiento registrado: " + from + " → " + to, false);
+                notifyStatus("Move recorded: " + from + " → " + to, false);
             }
         } catch (Exception e) {
             clearSelection();
-            notifyStatus("Movimiento rechazado: " + e.getMessage(), true);
+            notifyStatus("Move rejected: " + e.getMessage(), true);
         }
     }
 
@@ -324,9 +324,9 @@ public class ChessClientController {
             this.activeRoom = updated;
             clearSelection();
             notifyActiveRoomUpdated();
-            notifyStatus("Partida finalizada por rendición.", false);
+            notifyStatus("Game ended by resignation.", false);
         } catch (Exception e) {
-            notifyStatus("No se pudo rendir: " + e.getMessage(), true);
+            notifyStatus("Could not resign: " + e.getMessage(), true);
         }
     }
 
@@ -337,12 +337,12 @@ public class ChessClientController {
             this.activeRoom = updated;
             notifyActiveRoomUpdated();
             if ("DRAW".equals(updated.status())) {
-                notifyStatus("Partida finalizada en tablas por acuerdo mutuo.", false);
+                notifyStatus("Game ended in a draw by mutual agreement.", false);
             } else {
-                notifyStatus("Has ofrecido tablas a tu rival.", false);
+                notifyStatus("You offered a draw to your opponent.", false);
             }
         } catch (Exception e) {
-            notifyStatus("No se pudo ofrecer tablas: " + e.getMessage(), true);
+            notifyStatus("Could not offer a draw: " + e.getMessage(), true);
         }
     }
 
@@ -354,10 +354,10 @@ public class ChessClientController {
             clearSelection();
             notifyActiveRoomUpdated();
             notifyStatus(accept
-                    ? "Has aceptado tablas. Partida finalizada en empate."
-                    : "Has rechazado la oferta de tablas.", false);
+                    ? "You accepted the draw. Game ended in a draw."
+                    : "You declined the draw offer.", false);
         } catch (Exception e) {
-            notifyStatus("No se pudo responder a la oferta de tablas: " + e.getMessage(), true);
+            notifyStatus("Could not respond to the draw offer: " + e.getMessage(), true);
         }
     }
 
@@ -368,7 +368,7 @@ public class ChessClientController {
             this.activeRoom = updated;
             notifyActiveRoomUpdated();
         } catch (Exception e) {
-            notifyStatus("Error enviando chat: " + e.getMessage(), true);
+            notifyStatus("Error sending chat message: " + e.getMessage(), true);
         }
     }
 
@@ -376,7 +376,7 @@ public class ChessClientController {
         try {
             String targetId = roomId != null ? roomId : (activeRoom != null ? activeRoom.id() : null);
             if (targetId == null) {
-                notifyStatus("Selecciona primero una sala para consultar el histórico.", true);
+                notifyStatus("Select a room first to view the history.", true);
                 return;
             }
             HistoryView history = service.getHistory(targetId);
@@ -389,9 +389,9 @@ public class ChessClientController {
             this.replayIndex = Math.max(0, history.steps().size() - 1);
             clearSelection();
             notifyReplayUpdated();
-            notifyStatus("Modo Replay activado (" + history.totalMoves() + " jugadas registradas)", false);
+            notifyStatus("Replay mode enabled (" + history.totalMoves() + " recorded moves)", false);
         } catch (Exception e) {
-            notifyStatus("Error cargando histórico: " + e.getMessage(), true);
+            notifyStatus("Error loading history: " + e.getMessage(), true);
         }
     }
 
@@ -434,7 +434,7 @@ public class ChessClientController {
             }
             setReplayIndex(ply);
         } catch (Exception e) {
-            notifyStatus("Error cargando histórico: " + e.getMessage(), true);
+            notifyStatus("Error loading history: " + e.getMessage(), true);
         }
     }
 
@@ -448,7 +448,7 @@ public class ChessClientController {
         this.replayMode = false;
         notifyReplayUpdated();
         notifyActiveRoomUpdated();
-        notifyStatus("Volviendo a la partida en directo.", false);
+        notifyStatus("Returning to the live game.", false);
     }
 
     public void leaveRoom() {
@@ -508,21 +508,21 @@ public class ChessClientController {
                             notifyStatus(event.room().resultReason(), false);
                         } else if (event.room().lastMove() != null) {
                             MoveView last = event.room().lastMove();
-                            notifyStatus("Actualizado en tiempo real: " + last.player() + " jugó " + last.notation(), false);
+                            notifyStatus("Updated in real time: " + last.player() + " played " + last.notation(), false);
                         }
                     }
-                    case "PLAYER_JOINED" -> notifyStatus("Se ha unido un rival a la sala: " + event.room().blackPlayer(), false);
-                    case "GAME_RESIGNED" -> notifyStatus("Partida finalizada por rendición. Gana " + event.room().winner(), false);
-                    case "GAME_TIMEOUT" -> notifyStatus("Tiempo agotado (caída de bandera). Gana " + event.room().winner(), true);
-                    case "GAME_ABANDONED" -> notifyStatus("Victoria por abandono tras desconexión prolongada. Gana " + event.room().winner(), true);
+                    case "PLAYER_JOINED" -> notifyStatus("Opponent joined the room: " + event.room().blackPlayer(), false);
+                    case "GAME_RESIGNED" -> notifyStatus("Game ended by resignation. Winner: " + event.room().winner(), false);
+                    case "GAME_TIMEOUT" -> notifyStatus("Time expired (flag fall). Winner: " + event.room().winner(), true);
+                    case "GAME_ABANDONED" -> notifyStatus("Victory by abandonment after prolonged disconnection. Winner: " + event.room().winner(), true);
                     case "DRAW_OFFERED" -> {
                         String by = event.room().drawOfferedBy();
                         if (by != null && !by.equalsIgnoreCase(username)) {
-                            notifyStatus("El rival " + by + " ofrece tablas. Puedes aceptar o rechazar en la barra superior.", true);
+                            notifyStatus("Opponent " + by + " offered a draw. You can accept or decline it in the side panel.", true);
                         }
                     }
-                    case "DRAW_ACCEPTED" -> notifyStatus("Tablas por acuerdo mutuo. Partida finalizada.", false);
-                    case "DRAW_DECLINED" -> notifyStatus("La oferta de tablas fue rechazada.", false);
+                    case "DRAW_ACCEPTED" -> notifyStatus("Draw by mutual agreement. Game over.", false);
+                    case "DRAW_DECLINED" -> notifyStatus("The draw offer was declined.", false);
                     default -> {
                     }
                 }
@@ -538,12 +538,12 @@ public class ChessClientController {
         boolean isOpponent = affectedPlayer != null
                 && activeRoom != null
                 && (activeRoom.isWhite(affectedPlayer) || activeRoom.isBlack(affectedPlayer));
-        String rolePrefix = isOpponent ? "El rival " : "El usuario ";
+        String rolePrefix = isOpponent ? "Opponent " : "User ";
         String fallback = event.message() != null
                 ? event.message()
-                : (disconnected ? "Un participante se ha desconectado de la sala" : "Un participante se ha reconectado a la sala");
+                : (disconnected ? "A participant disconnected from the room" : "A participant reconnected to the room");
         String text = affectedPlayer != null
-                ? rolePrefix + affectedPlayer + (disconnected ? " se ha desconectado de la sala" : " se ha reconectado a la sala")
+                ? rolePrefix + affectedPlayer + (disconnected ? " disconnected from the room" : " reconnected to the room")
                 : fallback;
         notifyStatus(text, disconnected);
     }

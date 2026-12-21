@@ -7,9 +7,9 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
 /**
- * Pantalla inicial de acceso: Iniciar sesión, Registrarte (con palabra de recuperación),
- * Recuperar contraseña o Continuar como invitado.
- * Muestra los errores únicamente dentro de la tarjeta con ajuste multilínea completo.
+ * Initial access screen: Sign in, Sign up (with recovery word),
+ * Reset password, or Continue as guest.
+ * Displays errors solely inside the card with full multiline wrapping.
  */
 public class AuthPanel extends JPanel {
 
@@ -50,14 +50,14 @@ public class AuthPanel extends JPanel {
         card.setBorder(new EmptyBorder(26, 32, 26, 32));
         card.setMinimumSize(new Dimension(440, 420));
 
-        // ---- Cabecera de bienvenida ----
+        // ---- Welcome header ----
         JLabel title = new JLabel("Chess Software", UiTheme.createCrownIcon(UiTheme.ACCENT_BRAND, 26), SwingConstants.CENTER);
         title.setIconTextGap(10);
         title.setFont(UiTheme.font(Font.BOLD, 22));
         title.setForeground(UiTheme.ACCENT_BRAND);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        subtitleLabel = new JLabel("Inicia sesión o regístrate para jugar online", SwingConstants.CENTER);
+        subtitleLabel = new JLabel("Sign in or sign up to play online", SwingConstants.CENTER);
         subtitleLabel.setFont(UiTheme.font(Font.PLAIN, 13));
         subtitleLabel.setForeground(UiTheme.TEXT_SECONDARY);
         subtitleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -68,7 +68,7 @@ public class AuthPanel extends JPanel {
         card.add(subtitleLabel);
         card.add(Box.createVerticalStrut(18));
 
-        // ---- Selector tipo píldora: Iniciar sesión / Registrarte ----
+        // ---- Pill selector: Sign in / Sign up ----
         modeSwitch = new UiTheme.RoundedPanel(12, UiTheme.BG_CANVAS, UiTheme.BORDER_SUBTLE, false);
         modeSwitch.setLayout(new GridLayout(1, 2, 4, 0));
         modeSwitch.setBorder(new EmptyBorder(3, 3, 3, 3));
@@ -76,8 +76,8 @@ public class AuthPanel extends JPanel {
         modeSwitch.setMaximumSize(new Dimension(390, 40));
         modeSwitch.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        tabLoginBtn = UiTheme.createSoftButton("Iniciar sesión", UiTheme.ACCENT_BRAND, Color.WHITE);
-        tabRegisterBtn = UiTheme.createSoftButton("Registrarte", UiTheme.BG_CANVAS, UiTheme.TEXT_SECONDARY);
+        tabLoginBtn = UiTheme.createSoftButton("Sign in", UiTheme.ACCENT_BRAND, Color.WHITE);
+        tabRegisterBtn = UiTheme.createSoftButton("Sign up", UiTheme.BG_CANVAS, UiTheme.TEXT_SECONDARY);
         tabLoginBtn.addActionListener(e -> setMode(Mode.LOGIN));
         tabRegisterBtn.addActionListener(e -> setMode(Mode.REGISTER));
         modeSwitch.add(tabLoginBtn);
@@ -86,36 +86,36 @@ public class AuthPanel extends JPanel {
         card.add(modeSwitch);
         card.add(Box.createVerticalStrut(16));
 
-        // ---- Campo Usuario (vacío por defecto, sin "Jugador1") ----
-        JLabel userLabel = createFieldLabel("Usuario");
-        userField = UiTheme.createTextField("", "Tu nombre de usuario (mín. 3 caracteres)");
+        // ---- Username field (empty by default, without "Player1") ----
+        JLabel userLabel = createFieldLabel("Username");
+        userField = UiTheme.createTextField("", "Your username (min. 3 characters)");
         userField.setPreferredSize(new Dimension(380, 38));
         userField.setMaximumSize(new Dimension(390, 38));
         userField.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        // ---- Campo Contraseña con botón de ojo (mostrar/ocultar) ----
-        passLabel = createFieldLabel("Contraseña");
-        passwordField = UiTheme.createPasswordField("Mínimo 4 caracteres");
+        // ---- Password field with eye toggle button (show/hide) ----
+        passLabel = createFieldLabel("Password");
+        passwordField = UiTheme.createPasswordField("Minimum 4 characters");
         passwordField.setPreferredSize(new Dimension(380, 38));
         passwordField.setMaximumSize(new Dimension(390, 38));
         passwordField.setAlignmentX(Component.CENTER_ALIGNMENT);
         passwordField.addActionListener(e -> handleSubmit());
 
-        // ---- Bloque Palabra de recuperación (visible en Registrarte y Recuperar) ----
+        // ---- Recovery word section (visible in Sign up and Reset password modes) ----
         recoveryBlock = new JPanel();
         recoveryBlock.setLayout(new BoxLayout(recoveryBlock, BoxLayout.Y_AXIS));
         recoveryBlock.setOpaque(false);
         recoveryBlock.setAlignmentX(Component.CENTER_ALIGNMENT);
         recoveryBlock.setMaximumSize(new Dimension(390, 88));
 
-        JLabel recoveryLabel = createFieldLabel("Palabra de recuperación");
-        recoveryField = UiTheme.createTextField("", "Ej. nombre de tu mascota o ciudad favorita");
+        JLabel recoveryLabel = createFieldLabel("Recovery word");
+        recoveryField = UiTheme.createTextField("", "e.g. your pet's name or favorite city");
         recoveryField.setPreferredSize(new Dimension(380, 38));
         recoveryField.setMaximumSize(new Dimension(390, 38));
         recoveryField.setAlignmentX(Component.CENTER_ALIGNMENT);
         recoveryField.addActionListener(e -> handleSubmit());
 
-        recoveryHintLabel = new JLabel("Te permitirá restablecer la contraseña si la olvidas.");
+        recoveryHintLabel = new JLabel("Allows you to reset your password if you forget it.");
         recoveryHintLabel.setFont(UiTheme.font(Font.PLAIN, 11));
         recoveryHintLabel.setForeground(UiTheme.TEXT_MUTED);
         recoveryHintLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -137,7 +137,7 @@ public class AuthPanel extends JPanel {
         card.add(passwordField);
         card.add(recoveryBlock);
 
-        // ---- Banner de error multilínea completo (oculto si no hay error) ----
+        // ---- Full multiline error banner (hidden when there is no error) ----
         errorBanner = new UiTheme.RoundedPanel(10, new Color(253, 240, 241), new Color(235, 195, 200), false);
         errorBanner.setLayout(new BorderLayout());
         errorBanner.setBorder(new EmptyBorder(8, 12, 8, 12));
@@ -160,16 +160,16 @@ public class AuthPanel extends JPanel {
         card.add(errorBanner);
         card.add(Box.createVerticalStrut(12));
 
-        // ---- Botón principal (unificado en color Nogal de marca) ----
-        submitBtn = UiTheme.createButton("Iniciar sesión", UiTheme.ACCENT_BRAND);
+        // ---- Primary submit button (unified in brand Walnut color) ----
+        submitBtn = UiTheme.createButton("Sign in", UiTheme.ACCENT_BRAND);
         submitBtn.setPreferredSize(new Dimension(380, 40));
         submitBtn.setMaximumSize(new Dimension(390, 40));
         submitBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
         submitBtn.addActionListener(e -> handleSubmit());
         card.add(submitBtn);
 
-        // ---- Enlace discreto "¿Olvidaste tu contraseña?" (solo en Iniciar sesión) ----
-        forgotLinkBtn = new JButton("¿Olvidaste tu contraseña?");
+        // ---- Subtle "Forgot password?" link (only in Sign in mode) ----
+        forgotLinkBtn = new JButton("Forgot password?");
         forgotLinkBtn.setBorderPainted(false);
         forgotLinkBtn.setContentAreaFilled(false);
         forgotLinkBtn.setFocusPainted(false);
@@ -181,8 +181,8 @@ public class AuthPanel extends JPanel {
         forgotLinkBtn.addActionListener(e -> setMode(Mode.RECOVERY));
         card.add(forgotLinkBtn);
 
-        // ---- Botón volver (solo en modo Recuperar contraseña) ----
-        backToLoginBtn = UiTheme.createSoftButton("← Volver a iniciar sesión", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        // ---- Back button (only in Reset password mode) ----
+        backToLoginBtn = UiTheme.createSoftButton("← Back to sign in", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         backToLoginBtn.setPreferredSize(new Dimension(380, 38));
         backToLoginBtn.setMaximumSize(new Dimension(390, 38));
         backToLoginBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -191,7 +191,7 @@ public class AuthPanel extends JPanel {
         card.add(Box.createVerticalStrut(8));
         card.add(backToLoginBtn);
 
-        // ---- Separador + Acceso rápido como invitado ----
+        // ---- Divider + Quick guest access ----
         guestSection = new JPanel();
         guestSection.setLayout(new BoxLayout(guestSection, BoxLayout.Y_AXIS));
         guestSection.setOpaque(false);
@@ -205,7 +205,7 @@ public class AuthPanel extends JPanel {
         leftSep.setForeground(UiTheme.BORDER_SUBTLE);
         JSeparator rightSep = new JSeparator();
         rightSep.setForeground(UiTheme.BORDER_SUBTLE);
-        JLabel orLabel = new JLabel("o bien", SwingConstants.CENTER);
+        JLabel orLabel = new JLabel("or", SwingConstants.CENTER);
         orLabel.setFont(UiTheme.font(Font.PLAIN, 11));
         orLabel.setForeground(UiTheme.TEXT_MUTED);
         leftSep.setPreferredSize(new Dimension(135, 2));
@@ -214,7 +214,7 @@ public class AuthPanel extends JPanel {
         divider.add(orLabel, BorderLayout.CENTER);
         divider.add(rightSep, BorderLayout.EAST);
 
-        UiTheme.ModernButton guestBtn = UiTheme.createSoftButton("Continuar como invitado (sin contraseña)", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
+        UiTheme.ModernButton guestBtn = UiTheme.createSoftButton("Continue as guest (no password)", UiTheme.BG_SUBCARD, UiTheme.TEXT_PRIMARY);
         guestBtn.setPreferredSize(new Dimension(380, 38));
         guestBtn.setMaximumSize(new Dimension(390, 38));
         guestBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -232,7 +232,7 @@ public class AuthPanel extends JPanel {
 
     public void resetForLogin(String suggestedUsername) {
         if (suggestedUsername != null && !suggestedUsername.isBlank()
-                && !"Jugador1".equalsIgnoreCase(suggestedUsername.trim())) {
+                && !"Player1".equalsIgnoreCase(suggestedUsername.trim())) {
             userField.setText(suggestedUsername.trim());
         } else {
             userField.setText("");
@@ -278,22 +278,22 @@ public class AuthPanel extends JPanel {
                 isRegister ? Color.WHITE : UiTheme.TEXT_SECONDARY);
 
         if (isLogin) {
-            subtitleLabel.setText("Inicia sesión o regístrate para jugar online");
-            passLabel.setText("Contraseña");
-            passwordField.setPlaceholder("Tu contraseña");
-            submitBtn.setText("Iniciar sesión");
+            subtitleLabel.setText("Sign in or sign up to play online");
+            passLabel.setText("Password");
+            passwordField.setPlaceholder("Your password");
+            submitBtn.setText("Sign in");
         } else if (isRegister) {
-            subtitleLabel.setText("Crea tu cuenta para proteger tu perfil y partidas");
-            passLabel.setText("Contraseña");
-            passwordField.setPlaceholder("Mínimo 4 caracteres");
-            recoveryHintLabel.setText("Te permitirá restablecer la contraseña si la olvidas.");
-            submitBtn.setText("Registrarte");
+            subtitleLabel.setText("Create your account to protect your profile and games");
+            passLabel.setText("Password");
+            passwordField.setPlaceholder("Minimum 4 characters");
+            recoveryHintLabel.setText("Allows you to reset your password if you forget it.");
+            submitBtn.setText("Sign up");
         } else {
-            subtitleLabel.setText("Introduce tu palabra de recuperación y una nueva contraseña");
-            passLabel.setText("Nueva contraseña");
-            passwordField.setPlaceholder("Nueva contraseña (mín. 4 caracteres)");
-            recoveryHintLabel.setText("Escribe la palabra que elegiste al registrarte.");
-            submitBtn.setText("Restablecer contraseña");
+            subtitleLabel.setText("Enter your recovery word and a new password");
+            passLabel.setText("New password");
+            passwordField.setPlaceholder("New password (min. 4 characters)");
+            recoveryHintLabel.setText("Enter the word you chose when signing up.");
+            submitBtn.setText("Reset password");
         }
 
         recoveryBlock.setVisible(isRegister || isRecovery);
@@ -310,15 +310,15 @@ public class AuthPanel extends JPanel {
         String recovery = recoveryField.getText().trim();
 
         if (user.isBlank() || pass.isBlank()) {
-            showInlineError("Introduce tu usuario y contraseña.");
+            showInlineError("Please enter your username and password.");
             return;
         }
         if (mode == Mode.REGISTER && recovery.length() < 3) {
-            showInlineError("Introduce una palabra de recuperación de al menos 3 caracteres por si olvidas tu contraseña.");
+            showInlineError("Please enter a recovery word of at least 3 characters in case you forget your password.");
             return;
         }
         if (mode == Mode.RECOVERY && recovery.isBlank()) {
-            showInlineError("Introduce la palabra de recuperación de tu cuenta.");
+            showInlineError("Please enter your account's recovery word.");
             return;
         }
 
@@ -339,7 +339,7 @@ public class AuthPanel extends JPanel {
     private void handleGuest() {
         String user = userField.getText().trim();
         if (user.isBlank()) {
-            showInlineError("Escribe un nombre de usuario para entrar como invitado.");
+            showInlineError("Enter a username to continue as guest.");
             return;
         }
         clearError();

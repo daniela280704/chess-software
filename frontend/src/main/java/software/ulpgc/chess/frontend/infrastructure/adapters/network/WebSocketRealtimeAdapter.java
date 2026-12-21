@@ -17,8 +17,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Adaptador de salida en tiempo real sobre WebSocket (JDK 17 HttpClient)
- * con identificación de usuario y reconexión automática ante cierres inesperados.
+ * Real-time outbound adapter over WebSocket (JDK 17 HttpClient)
+ * with user identification and automatic reconnection on unexpected closure.
  */
 public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
 
@@ -74,7 +74,7 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
                     @Override
                     public void onOpen(WebSocket webSocket) {
                         activeSocket = webSocket;
-                        onConnectionStatus.accept("Conectado en tiempo real (WebSocket)");
+                        onConnectionStatus.accept("Connected in real time (WebSocket)");
                         webSocket.request(1);
                     }
 
@@ -90,7 +90,7 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
                                     onEvent.accept(event);
                                 }
                             } catch (Exception e) {
-                                onConnectionStatus.accept("Error procesando evento WebSocket: " + e.getMessage());
+                                onConnectionStatus.accept("Error processing WebSocket event: " + e.getMessage());
                             }
                         }
                         webSocket.request(1);
@@ -100,7 +100,7 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
                     @Override
                     public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
                         if (!manualUnsubscribe && roomId.equals(subscribedRoomId)) {
-                            onConnectionStatus.accept("Reconectando WebSocket...");
+                            onConnectionStatus.accept("Reconnecting WebSocket...");
                             scheduleReconnect(roomId, username, onEvent, onConnectionStatus);
                         }
                         return CompletableFuture.completedFuture(null);
@@ -109,14 +109,14 @@ public class WebSocketRealtimeAdapter implements RealtimeEventsPort {
                     @Override
                     public void onError(WebSocket webSocket, Throwable error) {
                         if (!manualUnsubscribe && roomId.equals(subscribedRoomId)) {
-                            onConnectionStatus.accept("WebSocket interrumpido (" + error.getMessage() + "), reconectando...");
+                            onConnectionStatus.accept("WebSocket interrupted (" + error.getMessage() + "), reconnecting...");
                             scheduleReconnect(roomId, username, onEvent, onConnectionStatus);
                         }
                     }
                 })
                 .exceptionally(ex -> {
                     if (!manualUnsubscribe && roomId.equals(subscribedRoomId)) {
-                        onConnectionStatus.accept("Reintentando conexión WebSocket...");
+                        onConnectionStatus.accept("Retrying WebSocket connection...");
                         scheduleReconnect(roomId, username, onEvent, onConnectionStatus);
                     }
                     return null;

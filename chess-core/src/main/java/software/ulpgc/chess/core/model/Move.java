@@ -16,8 +16,8 @@ public record Move(
 ) {
 
     public Move {
-        Objects.requireNonNull(from, "La casilla de origen no puede ser nula");
-        Objects.requireNonNull(to, "La casilla de destino no puede ser nula");
+        Objects.requireNonNull(from, "Origin square cannot be null");
+        Objects.requireNonNull(to, "Destination square cannot be null");
         if (playedAt == null) {
             playedAt = Instant.now();
         }

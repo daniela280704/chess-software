@@ -54,7 +54,7 @@ class JavalinIntegrationTest {
         assertEquals(200, health.statusCode());
 
         // 2. Create room
-        HttpResponse<String> createRes = post("/api/rooms", "{\"name\":\"Torneo ULPGC\",\"player\":\"Ana\"}");
+        HttpResponse<String> createRes = post("/api/rooms", "{\"name\":\"ULPGC Tournament\",\"player\":\"Ana\"}");
         assertEquals(201, createRes.statusCode());
         JsonObject roomJson = gson.fromJson(createRes.body(), JsonObject.class);
         String roomId = roomJson.get("id").getAsString();
@@ -78,7 +78,7 @@ class JavalinIntegrationTest {
         assertEquals("INVALID_MOVE", gson.fromJson(badMoveRes.body(), JsonObject.class).get("code").getAsString());
 
         // 6. Non-existent room -> 404
-        HttpResponse<String> notFound = get("/api/rooms/id-inexistente");
+        HttpResponse<String> notFound = get("/api/rooms/non-existent-id");
         assertEquals(404, notFound.statusCode());
         assertEquals("ROOM_NOT_FOUND", gson.fromJson(notFound.body(), JsonObject.class).get("code").getAsString());
 
@@ -142,7 +142,7 @@ class JavalinIntegrationTest {
 
     @Test
     void notifiesOpponentWhenPlayerDisconnectsAndReconnects() throws Exception {
-        HttpResponse<String> createRes = post("/api/rooms", "{\"name\":\"Presencia WS\",\"player\":\"Elena\"}");
+        HttpResponse<String> createRes = post("/api/rooms", "{\"name\":\"WS Presence\",\"player\":\"Elena\"}");
         JsonObject roomJson = gson.fromJson(createRes.body(), JsonObject.class);
         String roomId = roomJson.get("id").getAsString();
         String code = roomJson.get("code").getAsString();
@@ -191,13 +191,13 @@ class JavalinIntegrationTest {
 
         Thread.sleep(150);
 
-        // Marcos cierra su cliente -> Elena recibe PLAYER_DISCONNECTED
+        // Marcos closes his client -> Elena receives PLAYER_DISCONNECTED
         marcosWs.sendClose(WebSocket.NORMAL_CLOSURE, "client closed").get(5, TimeUnit.SECONDS);
         JsonObject disc = disconnectEvent.get(5, TimeUnit.SECONDS);
         assertEquals("PLAYER_DISCONNECTED", disc.get("type").getAsString());
         assertEquals("Marcos", disc.get("player").getAsString());
 
-        // Marcos se reconecta -> Elena recibe PLAYER_RECONNECTED
+        // Marcos reconnects -> Elena receives PLAYER_RECONNECTED
         WebSocket marcosReconnectedWs = client.newWebSocketBuilder()
                 .buildAsync(URI.create(wsBase + "?player=Marcos"), new WebSocket.Listener() {
                     @Override
@@ -217,34 +217,34 @@ class JavalinIntegrationTest {
 
     @Test
     void authRegisterLoginProtectedActionsAndMutualDrawOverHttp() throws Exception {
-        // 1. Registrar cuenta Elena con palabra de recuperación
+        // 1. Register Elena account with recovery word
         HttpResponse<String> regRes = post("/api/auth/register",
-                "{\"username\":\"ElenaAuth\",\"password\":\"secreto99\",\"recoveryWord\":\"Mascota\"}");
+                "{\"username\":\"ElenaAuth\",\"password\":\"secret99\",\"recoveryWord\":\"PetName\"}");
         assertEquals(201, regRes.statusCode());
         String elenaToken = gson.fromJson(regRes.body(), JsonObject.class).get("token").getAsString();
 
-        // 1b. Recuperación de contraseña vía POST /api/auth/reset-password
+        // 1b. Password recovery via POST /api/auth/reset-password
         HttpResponse<String> badReset = post("/api/auth/reset-password",
-                "{\"username\":\"ElenaAuth\",\"recoveryWord\":\"Otra\",\"newPassword\":\"nueva123\"}");
+                "{\"username\":\"ElenaAuth\",\"recoveryWord\":\"Other\",\"newPassword\":\"newPass123\"}");
         assertEquals(401, badReset.statusCode());
         HttpResponse<String> goodReset = post("/api/auth/reset-password",
-                "{\"username\":\"ElenaAuth\",\"recoveryWord\":\"mascota\",\"newPassword\":\"nueva123\"}");
+                "{\"username\":\"ElenaAuth\",\"recoveryWord\":\"petname\",\"newPassword\":\"newPass123\"}");
         assertEquals(200, goodReset.statusCode());
         elenaToken = gson.fromJson(goodReset.body(), JsonObject.class).get("token").getAsString();
-        assertEquals(200, post("/api/auth/login", "{\"username\":\"ElenaAuth\",\"password\":\"nueva123\"}").statusCode());
+        assertEquals(200, post("/api/auth/login", "{\"username\":\"ElenaAuth\",\"password\":\"newPass123\"}").statusCode());
 
-        // 2. Verificar /api/auth/me con Bearer token
+        // 2. Verify /api/auth/me with Bearer token
         HttpResponse<String> meRes = getWithToken("/api/auth/me", elenaToken);
         assertEquals(200, meRes.statusCode());
         assertEquals("ElenaAuth", gson.fromJson(meRes.body(), JsonObject.class).get("username").getAsString());
 
-        // 3. Suplantar cuenta registrada sin token -> 401 UNAUTHORIZED
-        HttpResponse<String> unauthRes = post("/api/rooms", "{\"name\":\"Intruso\",\"player\":\"ElenaAuth\"}");
+        // 3. Impersonate registered account without token -> 401 UNAUTHORIZED
+        HttpResponse<String> unauthRes = post("/api/rooms", "{\"name\":\"Intruder\",\"player\":\"ElenaAuth\"}");
         assertEquals(401, unauthRes.statusCode());
 
-        // 4. Crear sala autenticado + unión de Marcos + tablas por acuerdo
+        // 4. Create authenticated room + Marcos joins + draw by agreement
         HttpResponse<String> createRes = postWithToken("/api/rooms",
-                "{\"name\":\"Sala Auth\",\"player\":\"ElenaAuth\",\"initialTimeSeconds\":300,\"incrementSeconds\":2}",
+                "{\"name\":\"Auth Room\",\"player\":\"ElenaAuth\",\"initialTimeSeconds\":300,\"incrementSeconds\":2}",
                 elenaToken);
         assertEquals(201, createRes.statusCode());
         JsonObject roomJson = gson.fromJson(createRes.body(), JsonObject.class);
@@ -267,7 +267,7 @@ class JavalinIntegrationTest {
 
     @Test
     void broadcastsTimeoutAndProlongedDisconnectAbandonmentOverWebSocket() throws Exception {
-        // Arrancar servidor dedicado con timeout de abandono corto (1s)
+        // Start dedicated server with short abandonment timeout (1s)
         BackendConfig fastConfig = new BackendConfig(0, "sqlite", tempDir.resolve("fast"), 1L, false);
         JavalinHttpServer fastServer = BackendMain.bootstrap(fastConfig);
         int fastPort = fastServer.start(0);
@@ -275,10 +275,10 @@ class JavalinIntegrationTest {
         String fastWs = "ws://localhost:" + fastPort;
 
         try {
-            // A) Caída de bandera (reloj 1s)
+            // A) Flag fall (1s clock)
             HttpRequest createTimed = HttpRequest.newBuilder(URI.create(fastHttp + "/api/rooms"))
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Reloj 1s\",\"player\":\"Elena\",\"initialTimeSeconds\":1,\"incrementSeconds\":0}"))
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Clock 1s\",\"player\":\"Elena\",\"initialTimeSeconds\":1,\"incrementSeconds\":0}"))
                     .build();
             JsonObject timedRoom = gson.fromJson(client.send(createTimed, HttpResponse.BodyHandlers.ofString()).body(), JsonObject.class);
             String timedId = timedRoom.get("id").getAsString();
@@ -314,10 +314,10 @@ class JavalinIntegrationTest {
             assertEquals("Marcos", timeoutEv.getAsJsonObject("room").get("winner").getAsString());
             wsTimed.sendClose(WebSocket.NORMAL_CLOSURE, "done");
 
-            // B) Victoria automática por abandono tras desconexión prolongada (>1s)
+            // B) Automatic victory by abandonment after prolonged disconnection (>1s)
             HttpRequest createAbandon = HttpRequest.newBuilder(URI.create(fastHttp + "/api/rooms"))
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Abandono 1s\",\"player\":\"Elena\",\"initialTimeSeconds\":600,\"incrementSeconds\":0}"))
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Abandon 1s\",\"player\":\"Elena\",\"initialTimeSeconds\":600,\"incrementSeconds\":0}"))
                     .build();
             JsonObject abandonRoom = gson.fromJson(client.send(createAbandon, HttpResponse.BodyHandlers.ofString()).body(), JsonObject.class);
             String abandonId = abandonRoom.get("id").getAsString();

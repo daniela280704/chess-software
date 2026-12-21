@@ -1,12 +1,12 @@
 package software.ulpgc.chess.frontend.infrastructure.config;
 
 /**
- * Configuración del frontend desde variables de entorno o argumentos CLI.
+ * Frontend configuration loaded from environment variables or CLI arguments.
  */
 public record FrontendConfig(String serverUrl, String username) {
 
     public static final String DEFAULT_SERVER_URL = "http://localhost:8080";
-    public static final String DEFAULT_USERNAME = "Jugador1";
+    public static final String DEFAULT_USERNAME = "Player1";
 
     public static FrontendConfig fromArgsAndEnv(String[] args) {
         String server = envOrDefault("CHESS_SERVER_URL", DEFAULT_SERVER_URL);

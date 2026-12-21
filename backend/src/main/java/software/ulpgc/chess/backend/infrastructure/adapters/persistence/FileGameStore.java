@@ -11,8 +11,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Evolución del FileGameStore de la asignatura: almacena cada sala/partida como JSON
- * en disco local creando directorios de forma segura y portable.
+ * Evolution of the course's FileGameStore: stores each room/game as JSON
+ * on local disk, creating directories safely and portably.
  */
 public class FileGameStore implements GameStore {
 
@@ -23,7 +23,7 @@ public class FileGameStore implements GameStore {
         try {
             Files.createDirectories(root);
         } catch (IOException e) {
-            throw new IllegalStateException("No se pudo inicializar el directorio de almacenamiento: " + root, e);
+            throw new IllegalStateException("Failed to initialize storage directory: " + root, e);
         }
     }
 
@@ -36,7 +36,7 @@ public class FileGameStore implements GameStore {
         try {
             return Optional.of(Files.readString(file, StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new RuntimeException("Error leyendo la sala " + id, e);
+            throw new RuntimeException("Error reading room " + id, e);
         }
     }
 
@@ -47,7 +47,7 @@ public class FileGameStore implements GameStore {
             Files.createDirectories(file.getParent());
             Files.writeString(file, data, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new RuntimeException("Error guardando la sala " + id, e);
+            throw new RuntimeException("Error saving room " + id, e);
         }
     }
 
@@ -63,7 +63,7 @@ public class FileGameStore implements GameStore {
                     .map(name -> name.substring(0, name.length() - 5))
                     .toList();
         } catch (IOException e) {
-            throw new RuntimeException("Error listando salas en disco", e);
+            throw new RuntimeException("Error listing rooms on disk", e);
         }
     }
 

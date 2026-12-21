@@ -17,8 +17,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Detector de reglas oficiales FIDE de tablas automáticas:
- * insuficiencia de material, triple repetición de posición y regla de los 50 movimientos.
+ * Detector for official FIDE automatic draw rules:
+ * insufficient material, threefold position repetition, and the fifty-move rule.
  */
 public final class DrawDetector {
 
@@ -37,21 +37,21 @@ public final class DrawDetector {
     public static Optional<String> detectDrawReason(Game game) {
         Position current = game.currentPosition();
         if (isInsufficientMaterial(current.board())) {
-            return Optional.of("Tablas por insuficiencia de material");
+            return Optional.of("Draw by insufficient material");
         }
         if (isThreefoldRepetition(game)) {
-            return Optional.of("Tablas por triple repetición");
+            return Optional.of("Draw by threefold repetition");
         }
         if (isFiftyMoveRule(game)) {
-            return Optional.of("Tablas por regla de los 50 movimientos");
+            return Optional.of("Draw by fifty-move rule");
         }
         return Optional.empty();
     }
 
     /**
-     * Comprueba posiciones muertas por insuficiencia de material según FIDE:
-     * Rey vs Rey, Rey+Alfil vs Rey, Rey+Caballo vs Rey y Rey+Alfil vs Rey+Alfil
-     * cuando ambos alfiles circulan por casillas del mismo color.
+     * Checks dead positions due to insufficient material according to FIDE rules:
+     * King vs King, King+Bishop vs King, King+Knight vs King, and King+Bishop vs King+Bishop
+     * when both bishops move on squares of the same color.
      */
     public static boolean isInsufficientMaterial(Board board) {
         List<Map.Entry<Square, Piece>> minors = new ArrayList<>();
@@ -72,7 +72,7 @@ public final class DrawDetector {
         if (minors.size() == 2) {
             Map.Entry<Square, Piece> first = minors.get(0);
             Map.Entry<Square, Piece> second = minors.get(1);
-            // K+B vs K+B con alfiles en casillas del mismo color
+            // K+B vs K+B with bishops on same-colored squares
             if (first.getValue().isBishop() && second.getValue().isBishop()
                     && first.getValue().color() != second.getValue().color()) {
                 return squareColorParity(first.getKey()) == squareColorParity(second.getKey());
@@ -82,8 +82,8 @@ public final class DrawDetector {
     }
 
     /**
-     * Detecta si la misma posición (piezas, turno, derechos de enroque y captura al paso efectiva)
-     * se ha repetido 3 o más veces a lo largo de la partida.
+     * Detects whether the same position (pieces, side to move, castling rights, and effective en passant)
+     * has occurred 3 or more times during the game.
      */
     public static boolean isThreefoldRepetition(Game game) {
         Map<RepetitionKey, Integer> counts = new HashMap<>();
@@ -99,8 +99,8 @@ public final class DrawDetector {
     }
 
     /**
-     * Detecta la regla de los 50 movimientos (100 medias jugadas consecutivas
-     * sin movimiento de peón ni captura).
+     * Detects the fifty-move rule (100 consecutive half-moves
+     * without a pawn move or capture).
      */
     public static boolean isFiftyMoveRule(Game game) {
         return halfMoveClock(game) >= FIFTY_MOVE_HALF_MOVES;

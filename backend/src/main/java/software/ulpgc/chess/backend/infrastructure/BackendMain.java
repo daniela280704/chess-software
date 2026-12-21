@@ -35,8 +35,8 @@ import software.ulpgc.chess.backend.infrastructure.config.BackendConfig;
 import software.ulpgc.chess.core.domain.MoveValidator;
 
 /**
- * Composition Root del backend: instancia los adaptadores de salida,
- * inyecta dependencias en los casos de uso y arranca el servidor HTTP/WebSocket.
+ * Backend Composition Root: instantiates output adapters,
+ * injects dependencies into use cases, and starts the HTTP/WebSocket server.
  */
 public class BackendMain {
 
@@ -46,7 +46,7 @@ public class BackendMain {
         BackendConfig config = BackendConfig.fromArgsAndEnv(args);
         JavalinHttpServer server = bootstrap(config);
         int port = server.start(config.port());
-        log.info("Chess Backend iniciado en http://localhost:{} (persistencia={}, datos={}, abandono={}s, authObligatoria={})",
+        log.info("Chess Backend started at http://localhost:{} (storage={}, dataDir={}, abandonTimeout={}s, authRequired={})",
                 port, config.storageType(), config.dataDir().toAbsolutePath(),
                 config.disconnectTimeoutSeconds(), config.authRequired());
     }

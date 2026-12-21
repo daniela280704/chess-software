@@ -7,11 +7,11 @@
     <parent>
         <groupId>software.ulpgc.chess</groupId>
         <artifactId>chess-software</artifactId>
-        <version>2.5.1</version>
+        <version>2.6.0</version>
     </parent>
 
     <artifactId>backend</artifactId>
-    <name>Chess Backend - Arquitectura Hexagonal</name>
+    <name>Chess Backend - Hexagonal Architecture</name>
 
     <dependencies>
         <dependency>

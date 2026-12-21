@@ -12,44 +12,44 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 
 /**
- * Sistema de diseño moderno (Tema "Marfil & Nogal") con FlatLaf y componentes
- * personalizados Graphics2D: tarjetas elevadas, botones con hover, campos redondeados
- * con placeholder, insignias (pills) y WrapLayout responsivo.
+ * Modern design system ("Ivory & Walnut" theme) with FlatLaf and custom
+ * Graphics2D components: elevated cards, hover buttons, rounded placeholder fields,
+ * pill badges, and a responsive WrapLayout.
  */
 public final class UiTheme {
 
-    // Fondos y superficies claras cálidas
-    public static final Color BG_CANVAS = new Color(246, 242, 234);     // #F6F2EA Crema alabastro
-    public static final Color BG_HEADER = new Color(255, 253, 249);     // #FFFDF9 Cabecera limpia
-    public static final Color BG_CARD = new Color(255, 253, 249);       // #FFFDF9 Tarjeta marfil
-    public static final Color BG_SUBCARD = new Color(249, 245, 237);    // #F9F5ED Subsuperficie cálida
-    public static final Color BG_ALT_ROW = new Color(248, 244, 236);    // #F8F4EC Fila alterna sutil
-    public static final Color BG_INPUT = new Color(255, 255, 255);      // #FFFFFF Campo blanco
-    public static final Color BORDER_SUBTLE = new Color(224, 214, 198); // #E0D6C6 Borde fino
-    public static final Color BORDER_FOCUS = new Color(154, 91, 26);    // #9A5B1A Foco cálido
+    // Warm light backgrounds and surfaces
+    public static final Color BG_CANVAS = new Color(246, 242, 234);     // #F6F2EA Alabaster cream
+    public static final Color BG_HEADER = new Color(255, 253, 249);     // #FFFDF9 Clean header
+    public static final Color BG_CARD = new Color(255, 253, 249);       // #FFFDF9 Ivory card
+    public static final Color BG_SUBCARD = new Color(249, 245, 237);    // #F9F5ED Warm subsurface
+    public static final Color BG_ALT_ROW = new Color(248, 244, 236);    // #F8F4EC Subtle alternating row
+    public static final Color BG_INPUT = new Color(255, 255, 255);      // #FFFFFF White input field
+    public static final Color BORDER_SUBTLE = new Color(224, 214, 198); // #E0D6C6 Thin border
+    public static final Color BORDER_FOCUS = new Color(154, 91, 26);    // #9A5B1A Warm focus ring
 
-    // Tipografía cálida moderna
+    // Warm modern typography
     public static final String FONT_FAMILY = resolveUiFont();
-    public static final Color TEXT_PRIMARY = new Color(39, 32, 26);     // #27201A Expreso
-    public static final Color TEXT_SECONDARY = new Color(108, 93, 78);  // #6C5D4E Nogal medio
-    public static final Color TEXT_MUTED = new Color(148, 134, 118);    // #948676 Piedra suave
+    public static final Color TEXT_PRIMARY = new Color(39, 32, 26);     // #27201A Espresso
+    public static final Color TEXT_SECONDARY = new Color(108, 93, 78);  // #6C5D4E Medium walnut
+    public static final Color TEXT_MUTED = new Color(148, 134, 118);    // #948676 Soft stone
 
-    // Acentos semánticos
-    public static final Color ACCENT_EMERALD = new Color(56, 128, 92);  // #38805C Verde bosque
-    public static final Color ACCENT_INDIGO = new Color(58, 102, 144);  // #3A6690 Azul pizarra
-    public static final Color ACCENT_VIOLET = new Color(122, 92, 140);  // #7A5C8C Ciruela suave
-    public static final Color ACCENT_AMBER = new Color(198, 132, 42);   // #C6842A Ámbar miel
-    public static final Color ACCENT_ROSE = new Color(186, 74, 86);     // #BA4A56 Burdeos suave
-    public static final Color ACCENT_SLATE = new Color(116, 104, 92);   // #74685C Topo cálido
-    public static final Color ACCENT_BRAND = new Color(115, 68, 32);    // #734420 Caoba
-    public static final Color ACCENT_CODE_TEXT = new Color(154, 91, 26);// #9A5B1A Bronce
-    public static final Color BADGE_TURN_BG = new Color(246, 232, 198); // #F6E8C6 Oro suave
-    public static final Color BADGE_TURN_FG = new Color(92, 60, 18);    // #5C3C12 Nogal texto
+    // Semantic accents
+    public static final Color ACCENT_EMERALD = new Color(56, 128, 92);  // #38805C Forest green
+    public static final Color ACCENT_INDIGO = new Color(58, 102, 144);  // #3A6690 Slate blue
+    public static final Color ACCENT_VIOLET = new Color(122, 92, 140);  // #7A5C8C Soft plum
+    public static final Color ACCENT_AMBER = new Color(198, 132, 42);   // #C6842A Honey amber
+    public static final Color ACCENT_ROSE = new Color(186, 74, 86);     // #BA4A56 Soft burgundy
+    public static final Color ACCENT_SLATE = new Color(116, 104, 92);   // #74685C Warm taupe
+    public static final Color ACCENT_BRAND = new Color(115, 68, 32);    // #734420 Mahogany
+    public static final Color ACCENT_CODE_TEXT = new Color(154, 91, 26);// #9A5B1A Bronze
+    public static final Color BADGE_TURN_BG = new Color(246, 232, 198); // #F6E8C6 Soft gold
+    public static final Color BADGE_TURN_FG = new Color(92, 60, 18);    // #5C3C12 Walnut text
     public static final Color TABLE_SELECT_BG = new Color(235, 223, 203);
     public static final Color STATUS_OK = new Color(38, 114, 74);
     public static final Color STATUS_ERR = new Color(180, 56, 66);
 
-    // Tablero clásico de madera cálida (Arce crema + Nogal miel)
+    // Classic warm wood board (Cream Maple + Honey Walnut)
     public static final Color BOARD_LIGHT = new Color(243, 227, 199);       // #F3E3C7
     public static final Color BOARD_DARK = new Color(184, 132, 86);         // #B88456
     public static final Color BOARD_LAST_LIGHT = new Color(242, 222, 134);  // #F2DE86
@@ -110,7 +110,7 @@ public final class UiTheme {
     }
 
     /**
-     * Icono vectorial de ojo (abierto para mostrar contraseña, tachado para ocultarla).
+     * Vector eye icon (open to reveal password, slashed to hide it).
      */
     public static Icon createEyeIcon(Color color, int size, boolean slashed) {
         return new Icon() {
@@ -123,19 +123,19 @@ public final class UiTheme {
                 float stroke = (float) Math.max(1.4, 1.6 * s);
                 g2.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
-                // Contorno del ojo (dos arcos cuadráticos)
+                // Eye outline (two quadratic curves)
                 java.awt.geom.Path2D eye = new java.awt.geom.Path2D.Double();
                 eye.moveTo(x + 2.0 * s, y + 10.0 * s);
                 eye.quadTo(x + 10.0 * s, y + 3.0 * s, x + 18.0 * s, y + 10.0 * s);
                 eye.quadTo(x + 10.0 * s, y + 17.0 * s, x + 2.0 * s, y + 10.0 * s);
                 g2.draw(eye);
 
-                // Pupila central
+                // Center pupil
                 double r = 2.7 * s;
                 g2.fill(new java.awt.geom.Ellipse2D.Double(x + 10.0 * s - r, y + 10.0 * s - r, r * 2, r * 2));
 
                 if (slashed) {
-                    // Línea diagonal de ocultación con pequeño halo del color del fondo para mayor nitidez
+                    // Diagonal hide slash with a small background-colored halo for crispness
                     g2.setColor(BG_INPUT);
                     g2.setStroke(new BasicStroke(stroke + 1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                     g2.draw(new java.awt.geom.Line2D.Double(x + 3.5 * s, y + 16.5 * s, x + 16.5 * s, y + 3.5 * s));
@@ -217,7 +217,7 @@ public final class UiTheme {
     }
 
     /**
-     * Panel con esquinas redondeadas suaves y sombra difusa moderna.
+     * Panel with soft rounded corners and a modern diffused drop shadow.
      */
     public static class RoundedPanel extends JPanel {
         private final int radius;
@@ -263,7 +263,7 @@ public final class UiTheme {
     }
 
     /**
-     * Botón moderno redondeado con transición suave en hover/press y sin bordes clásicos.
+     * Modern rounded button with smooth hover/press transitions and no classic borders.
      */
     public static class ModernButton extends JButton {
         private Color baseColor;
@@ -335,7 +335,7 @@ public final class UiTheme {
     }
 
     /**
-     * Campo de texto moderno redondeado con borde animado al enfocar y placeholder.
+     * Modern rounded text field with an animated focus border and placeholder support.
      */
     public static class ModernTextField extends JTextField {
         private final String placeholder;
@@ -386,8 +386,8 @@ public final class UiTheme {
     }
 
     /**
-     * Campo de contraseña redondeado con placeholder y botón de ojo integrado
-     * para alternar entre ocultar y mostrar la contraseña.
+     * Rounded password field with placeholder support and an integrated eye button
+     * to toggle password visibility.
      */
     public static class ModernPasswordField extends JPanel {
         private final JPasswordField field;
@@ -480,7 +480,7 @@ public final class UiTheme {
         private void updateEyeIcon() {
             Color iconColor = eyeHovered ? ACCENT_BRAND : TEXT_MUTED;
             eyeBtn.setIcon(createEyeIcon(iconColor, 18, revealed));
-            eyeBtn.setToolTipText(revealed ? "Ocultar contraseña" : "Mostrar contraseña");
+            eyeBtn.setToolTipText(revealed ? "Hide password" : "Show password");
         }
 
         @Override
@@ -501,7 +501,7 @@ public final class UiTheme {
     }
 
     /**
-     * Etiqueta tipo píldora (Pill Badge) para estado de turno, código o modo Replay.
+     * Pill-style badge for turn status, room code, or Replay mode.
      */
     public static class PillBadge extends JLabel {
         private Color pillBg;
@@ -533,8 +533,8 @@ public final class UiTheme {
     }
 
     /**
-     * FlowLayout con ajuste automático de línea (wrap) para que los botones nunca
-     * queden ocultos o recortados al reducir el ancho de la ventana.
+     * FlowLayout with automatic line wrapping so buttons are never
+     * hidden or clipped when the window width shrinks.
      */
     public static class WrapLayout extends FlowLayout {
 

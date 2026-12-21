@@ -20,6 +20,6 @@ public enum File {
         return Arrays.stream(File.values())
                 .filter(f -> f.symbol == normalized)
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Columna inválida: " + value));
+                .orElseThrow(() -> new IllegalArgumentException("Invalid file: " + value));
     }
 }

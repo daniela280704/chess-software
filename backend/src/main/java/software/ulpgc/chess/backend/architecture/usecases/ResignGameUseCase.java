@@ -24,18 +24,18 @@ public class ResignGameUseCase {
 
     public Room execute(String roomId, String username) {
         if (username == null || username.isBlank()) {
-            throw new ValidationException("Debe indicarse el jugador que se rinde");
+            throw new ValidationException("The resigning player must be specified");
         }
         Room room = repository.findById(roomId)
                 .orElseThrow(() -> new RoomNotFoundException(roomId));
 
         if (room.game().status().isFinished()) {
-            throw new InvalidMoveException("La partida ya ha finalizado");
+            throw new InvalidMoveException("The game has already ended");
         }
 
         Optional<Color> resigningColor = room.colorOf(username.trim());
         if (resigningColor.isEmpty()) {
-            throw new InvalidMoveException("Solo los jugadores activos pueden rendirse");
+            throw new InvalidMoveException("Only active players can resign");
         }
 
         String winner = room.playerOf(resigningColor.get().opposite())
@@ -45,7 +45,7 @@ public class ResignGameUseCase {
         room.game().clearDrawOffer();
         room.game().setStatus(GameStatus.RESIGNED);
         room.game().setWinner(winner);
-        room.game().setResultReason("Rendición de " + username.trim());
+        room.game().setResultReason("Resignation by " + username.trim());
         room.touch();
 
         repository.save(room);

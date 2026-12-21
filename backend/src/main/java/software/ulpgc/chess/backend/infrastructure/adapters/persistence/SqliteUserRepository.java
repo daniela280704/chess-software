@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Adaptador SQLite que persiste cuentas de usuario (username, hashes PBKDF2 y salts).
+ * SQLite adapter that persists user accounts (username, PBKDF2 hashes, and salts).
  */
 public class SqliteUserRepository implements UserRepository {
 
@@ -30,7 +30,7 @@ public class SqliteUserRepository implements UserRepository {
                 Files.createDirectories(databaseFile.getParent());
             }
         } catch (IOException e) {
-            throw new IllegalStateException("No se pudo crear el directorio de base de datos", e);
+            throw new IllegalStateException("Failed to create database directory", e);
         }
         this.jdbcUrl = "jdbc:sqlite:" + databaseFile.toAbsolutePath();
         initializeSchema();
@@ -55,7 +55,7 @@ public class SqliteUserRepository implements UserRepository {
             migrateColumnIfMissing(st, "ALTER TABLE users ADD COLUMN recovery_hash TEXT");
             migrateColumnIfMissing(st, "ALTER TABLE users ADD COLUMN recovery_salt TEXT");
         } catch (SQLException e) {
-            throw new RuntimeException("Error inicializando tabla users en SQLite", e);
+            throw new RuntimeException("Error initializing users table in SQLite", e);
         }
     }
 
@@ -86,7 +86,7 @@ public class SqliteUserRepository implements UserRepository {
             ps.setString(6, account.createdAt().toString());
             ps.executeUpdate();
         } catch (SQLException e) {
-            throw new RuntimeException("Error guardando cuenta de usuario en SQLite", e);
+            throw new RuntimeException("Error saving user account to SQLite", e);
         }
     }
 
@@ -104,7 +104,7 @@ public class SqliteUserRepository implements UserRepository {
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Error consultando cuenta de usuario en SQLite", e);
+            throw new RuntimeException("Error querying user account in SQLite", e);
         }
         return Optional.empty();
     }
@@ -119,7 +119,7 @@ public class SqliteUserRepository implements UserRepository {
                 result.add(hydrate(rs));
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Error listando cuentas en SQLite", e);
+            throw new RuntimeException("Error listing accounts in SQLite", e);
         }
         return result;
     }

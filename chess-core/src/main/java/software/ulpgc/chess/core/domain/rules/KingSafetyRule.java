@@ -14,7 +14,7 @@ public class KingSafetyRule implements Rule {
         Color mover = position.sideToMove();
         Position next = position.apply(move);
         if (CheckDetector.isInCheck(next, mover)) {
-            return ValidationResult.invalid("El movimiento deja al propio rey en jaque");
+            return ValidationResult.invalid("The move leaves your own king in check");
         }
         return ValidationResult.ok();
     }

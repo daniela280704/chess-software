@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Adaptador de salida relacional sobre SQLite JDBC.
- * Persiste salas, jugadores, espectadores, movimientos, relojes, ofertas de tablas
- * y mensajes de chat en tablas normalizadas.
+ * Relational output adapter over SQLite JDBC.
+ * Persists rooms, players, spectators, moves, clocks, draw offers,
+ * and chat messages in normalized tables.
  */
 public class SqliteRoomRepository implements RoomRepository {
 
@@ -39,7 +39,7 @@ public class SqliteRoomRepository implements RoomRepository {
                 Files.createDirectories(databaseFile.getParent());
             }
         } catch (IOException e) {
-            throw new IllegalStateException("No se pudo crear el directorio de base de datos", e);
+            throw new IllegalStateException("Failed to create database directory", e);
         }
         this.jdbcUrl = "jdbc:sqlite:" + databaseFile.toAbsolutePath();
         initializeSchema();
@@ -112,7 +112,7 @@ public class SqliteRoomRepository implements RoomRepository {
                     )
                     """);
         } catch (SQLException e) {
-            throw new RuntimeException("Error inicializando esquema SQLite", e);
+            throw new RuntimeException("Error initializing SQLite schema", e);
         }
     }
 
@@ -120,7 +120,7 @@ public class SqliteRoomRepository implements RoomRepository {
         try {
             st.execute(ddl);
         } catch (SQLException ignored) {
-            // La columna ya existe en la tabla
+            // Column already exists in the table
         }
     }
 
@@ -240,7 +240,7 @@ public class SqliteRoomRepository implements RoomRepository {
                 throw e;
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Error guardando la sala en SQLite", e);
+            throw new RuntimeException("Error saving room to SQLite", e);
         }
     }
 
@@ -266,7 +266,7 @@ public class SqliteRoomRepository implements RoomRepository {
                 rooms.add(hydrateRoom(conn, rs));
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Error listando salas en SQLite", e);
+            throw new RuntimeException("Error listing rooms in SQLite", e);
         }
         return rooms;
     }
@@ -280,7 +280,7 @@ public class SqliteRoomRepository implements RoomRepository {
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException("Error consultando sala en SQLite", e);
+            throw new RuntimeException("Error querying room in SQLite", e);
         }
         return Optional.empty();
     }

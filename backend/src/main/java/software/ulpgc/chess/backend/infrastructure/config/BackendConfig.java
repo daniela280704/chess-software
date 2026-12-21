@@ -3,8 +3,8 @@ package software.ulpgc.chess.backend.infrastructure.config;
 import java.nio.file.Path;
 
 /**
- * Configuración del backend cargada desde variables de entorno o argumentos CLI.
- * Evita rutas absolutas fijas de máquina local y credenciales hardcodeadas.
+ * Backend configuration loaded from environment variables or CLI arguments.
+ * Avoids hardcoded local machine absolute paths and credentials.
  */
 public record BackendConfig(
         int port,
